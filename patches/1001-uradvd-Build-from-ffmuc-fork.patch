@@ -1,0 +1,54 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Grische <2787581+grische@users.noreply.github.com>
+Date: Sun, 12 Jul 2026 10:55:07 +0200
+Subject: [PATCH] uradvd: Build from ffmuc fork
+
+Build uradvd from the freifunkMUC fork on top of the Parker pin. The
+fork adds per-prefix lifetimes and --state-file with reload on SIGHUP,
+which the FFMUC Parker multi-site operation needs.
+---
+ .../011-uradvd-Build-from-ffmuc-fork.patch    | 32 +++++++++++++++++++
+ 1 file changed, 32 insertions(+)
+ create mode 100644 patches/packages/packages/011-uradvd-Build-from-ffmuc-fork.patch
+
+diff --git a/patches/packages/packages/011-uradvd-Build-from-ffmuc-fork.patch b/patches/packages/packages/011-uradvd-Build-from-ffmuc-fork.patch
+new file mode 100644
+index 00000000..e8ea75ed
+--- /dev/null
++++ b/patches/packages/packages/011-uradvd-Build-from-ffmuc-fork.patch
+@@ -0,0 +1,32 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Grische <2787581+grische@users.noreply.github.com>
++Date: Sun, 12 Jul 2026 10:54:31 +0200
++Subject: [PATCH] uradvd: Build from ffmuc fork
++
++Build uradvd from the freifunkMUC fork on top of the Parker pin. The
++fork adds per-prefix lifetimes and --state-file with reload on SIGHUP,
++which the FFMUC Parker multi-site operation needs.
++---
++ net/uradvd/Makefile | 6 +++---
++ 1 file changed, 3 insertions(+), 3 deletions(-)
++
++diff --git a/net/uradvd/Makefile b/net/uradvd/Makefile
++index 7ff28e1..ddecc72 100644
++--- a/net/uradvd/Makefile
+++++ b/net/uradvd/Makefile
++@@ -4,9 +4,9 @@ PKG_NAME:=uradvd
++ PKG_RELEASE:=2
++ 
++ PKG_SOURCE_PROTO:=git
++-PKG_SOURCE_URL=https://github.com/freifunk-gluon/uradvd.git
++-PKG_SOURCE_DATE:=2026-11-11
++-PKG_SOURCE_VERSION:=3989f4f28a246ac4dedc88500d769b04bcde21fd
+++PKG_SOURCE_URL=https://github.com/freifunkMUC/uradvd.git
+++PKG_SOURCE_DATE:=2026-11-25
+++PKG_SOURCE_VERSION:=074633000d3bc63bff096c13fc83bb0bcffb7e85
++ PKG_MIRROR_HASH:=skip
++ 
++ PKG_MAINTAINER:=Moritz Warning <moritzwarning@web.de>
++-- 
++2.56.1
++
+-- 
+2.56.1
+

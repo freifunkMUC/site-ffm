@@ -5,9 +5,6 @@ features{
     'config-mode-domain-select',
     'config-mode-geo-location-osm',
     'config-mode-mesh-vpn',
-    'ebtables-filter-multicast',
-    'ebtables-filter-ra-dhcp',
-    'ebtables-source-filter',
     'mesh-batman-adv-15',
     'respondd',
     'status-page',
@@ -18,14 +15,20 @@ features{
 
 packages{
     'ff-ap-timer',
+    'ff-mesh-vpn-parker-migrate',
     'ff-web-ap-timer',
     'ffac-autoupdater-wifi-fallback',
     'ffac-change-autoupdater',
     'ffac-ssid-changer',
     'ffbs-collect-debug-info',
+    'ffbs-parker-nextnode',
+    'ffbs-mesh-vpn-parker',
+    'ffbs-wireguard-respondd',
     'ffda-node-whisperer',
+    'ffmuc-dhcp-ap-controllers',
+    'ffmuc-ebpf-clat',
     'ffmuc-ipv6-ra-filter',
-    'ffmuc-mesh-vpn-wireguard-vxlan',
+    '-gluon-ebtables-limit-arp',
     'iwinfo',
     'respondd-module-airtime',
 }
@@ -65,6 +68,9 @@ if device({
     }) then
     features {
         'web-cellular',
+    }
+    packages {
+        'ffmuc-cellular-wan-dns',
     }
 end
 

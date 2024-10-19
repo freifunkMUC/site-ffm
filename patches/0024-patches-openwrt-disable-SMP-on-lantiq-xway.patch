@@ -1,34 +1,34 @@
-From 467ad6f9c335e92c16c6c1b12cb51f15e7defb59 Mon Sep 17 00:00:00 2001
+From dae2120209f1aa92da552ff1ecae9e716bf76497 Mon Sep 17 00:00:00 2001
 From: Grische <github@grische.xyz>
 Date: Mon, 9 Nov 2026 01:45:30 +0100
 Subject: [PATCH] patches/openwrt: disable SMP on lantiq xway
 
-OpenWrt 23.05 reverted SMP on the xway subtarget, but OpenWrt 24.10 and
-25.12 have it enabled again. A FRITZ!Box 7312 (AR9) on OpenWrt 24.10
-reboots about 1.6 times per hour, so disable SMP to test this as the
-cause.
+OpenWrt 23.05 reverted SMP on the xway subtarget, but OpenWrt 24.10 has
+it enabled again. A FRITZ!Box 7312 (AR9) on OpenWrt 24.10 reboots about
+1.6 times per hour, so disable SMP to test this as the cause.
 
 Assisted-by: Claude:claude-opus-5-5
+
+parker-next: ported to OpenWrt 25.12 (kernel 6.12).
 ---
- ...0023-lantiq-xway-disable-SMP-support.patch | 110 ++++++++++++++++++
- 1 file changed, 110 insertions(+)
+ ...0023-lantiq-xway-disable-SMP-support.patch | 109 ++++++++++++++++++
+ 1 file changed, 109 insertions(+)
  create mode 100644 patches/openwrt/0023-lantiq-xway-disable-SMP-support.patch
 
 diff --git a/patches/openwrt/0023-lantiq-xway-disable-SMP-support.patch b/patches/openwrt/0023-lantiq-xway-disable-SMP-support.patch
 new file mode 100644
-index 00000000..331c7b31
+index 0000000..5654079
 --- /dev/null
 +++ b/patches/openwrt/0023-lantiq-xway-disable-SMP-support.patch
-@@ -0,0 +1,110 @@
-+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+@@ -0,0 +1,109 @@
++From 1a3fc267099f5a212abd6228c7f9260aff805078 Mon Sep 17 00:00:00 2001
 +From: Grische <github@grische.xyz>
 +Date: Mon, 9 Nov 2026 01:45:30 +0100
-+Subject: [PATCH] lantiq: xway: disable SMP support
++Subject: [PATCH 5/5] lantiq: xway: disable SMP support
 +
 +OpenWrt 23.05 dropped SMP on the xway subtarget in commit 64d8c277cde0
 +("Revert "lantiq: xway: kernel: enable SMP support""). That revert was
-+never applied to main, so OpenWrt 24.10 and 25.12 have SMP enabled on
-+xway again.
++never applied to main, so OpenWrt 24.10 has SMP enabled on xway again.
 +
 +An AVM FRITZ!Box 7312 (AR9) running kernel 6.6 with SMP enabled reboots
 +about 1.6 times per hour. Other FRITZ!Box 7312 on OpenWrt 23.05 without
@@ -45,7 +45,7 @@ index 00000000..331c7b31
 + 1 file changed, 1 insertion(+), 31 deletions(-)
 +
 +diff --git a/target/linux/lantiq/xway/config-6.12 b/target/linux/lantiq/xway/config-6.12
-+index 955abbe5..4a47c41d 100644
++index 955abbe..4a47c41 100644
 +--- a/target/linux/lantiq/xway/config-6.12
 ++++ b/target/linux/lantiq/xway/config-6.12
 +@@ -2,32 +2,21 @@ CONFIG_ADM6996_PHY=y
@@ -128,8 +128,8 @@ index 00000000..331c7b31
 + CONFIG_ZLIB_DEFLATE=y
 + CONFIG_ZLIB_INFLATE=y
 +-- 
-+2.54.0
++2.56.1
 +
 -- 
-2.54.0
+2.56.1
 

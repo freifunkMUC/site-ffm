@@ -1,12 +1,15 @@
 GLUON_BUILD_DIR := gluon-build
-GLUON_GIT_URL := https://github.com/freifunk-gluon/gluon.git
-GLUON_GIT_REF := v2026.1-rc1
+GLUON_GIT_URL := https://github.com/ffbs/gluon-parker.git
+GLUON_GIT_REF := fb24ac429d9033e584a8ba57e759b5748ae23ae2 # 2026-11-22 v2026.1.x-parker
 
 PATCH_DIR := ./patches
 SECRET_KEY_FILE ?= ${HOME}/.gluon-secret-key
 
 GLUON_TARGETS ?= $(shell cat targets | tr '\n' ' ')
 GLUON_AUTOUPDATER_ENABLED := 1
+
+# Release name of an untagged build. Tag the release with this name.
+GLUON_RELEASE_NEXT ?= v2026.11.2-parker-next1
 
 ifneq (,$(shell git describe --exact-match --tags 2>/dev/null))
 	GLUON_AUTOUPDATER_BRANCH := stable
@@ -15,7 +18,7 @@ else
 	GLUON_AUTOUPDATER_BRANCH := experimental
 	EXP_FALLBACK = $(shell date '+%Y%m%d')
 	BUILD_NUMBER ?= exp$(EXP_FALLBACK)
-	GLUON_RELEASE := $(shell git describe --tags)~$(BUILD_NUMBER)
+	GLUON_RELEASE := $(GLUON_RELEASE_NEXT)~$(BUILD_NUMBER)
 endif
 
 GLUON_SITE_VERSION := $(shell git --git-dir=.git describe --tags --always --abbrev=7 --dirty=+ 2>/dev/null || echo unknown)
