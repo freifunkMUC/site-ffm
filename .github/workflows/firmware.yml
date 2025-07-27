@@ -45,35 +45,12 @@ jobs:
           echo "target={\"target\": $(echo $target_list)}" >> $GITHUB_OUTPUT
           echo "build_target={\"target\": $(echo $target_list)}" >> $GITHUB_OUTPUT
 
-  # The build container is Gluon's gluon-build image for GLUON_GIT_REF, resolved to one digest per run
-  resolve_image:
-    needs: [changed]
-    if: needs.changed.outputs.firmware_changed == 'true' || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-24.04
-    outputs:
-      image: ${{ steps.image.outputs.image }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Resolve gluon-build image
-        id: image
-        run: |
-          image=$(make -s gluon-build-image)
-          digest=$(docker buildx imagetools inspect "$image" --format '{{json .Manifest}}' | jq -r .digest) && [[ $digest == sha256:* ]] || {
-            echo "::error file=Makefile::no image $image, GLUON_GIT_REF must be a ref that upstream Gluon publishes gluon-build for"
-            exit 1
-          }
-          echo "::notice title=gluon-build::$image@$digest"
-          echo "image=${image%:*}@$digest" >> "$GITHUB_OUTPUT"
-
   build_firmware:
-    needs: [changed, generate_target_matrix, resolve_image]
+    needs: [changed, generate_target_matrix]
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.generate_target_matrix.outputs.build_target_json) }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - name: Maximize build space
         run: |
@@ -84,14 +61,14 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Install build dependencies
+        run: |
+          sudo -E ./scripts/install_build_dependencies.sh
       - name: build target ${{ matrix.target }}
         id: compile
-        env:
-          IMAGE: ${{ needs.resolve_image.outputs.image }}
         run: |
           git checkout -b patched ${{ github.event.pull_request.head.sha || github.sha }}
-          docker run --rm -v "$PWD:/site-ffm" -w /site-ffm --user "$(id -u):$(id -g)" -e HOME=/tmp "$IMAGE" \
-            make BROKEN=1 GLUON_TARGETS=${{ matrix.target }} BUILD_NUMBER=${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.run_id && format('run{0}', github.run_id) }} V=s
+          make BROKEN=1 GLUON_TARGETS=${{ matrix.target }} BUILD_NUMBER=${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.run_id && format('run{0}', github.run_id) }} V=s
           echo "status=success" >> $GITHUB_OUTPUT
       - name: Upload firmware ${{ matrix.target }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -103,14 +80,14 @@ jobs:
   # Workaround job so that there is a single job for the required status check
   build_firmware_complete:
     name: All Targets Build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     if: ${{ !cancelled() }}
-    needs: [changed, generate_target_matrix, resolve_image, build_firmware]
+    needs: [build_firmware]
     steps:
       - name: Error out if there is a failure
-        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        if: needs.build_firmware.result != 'skipped' && needs.build_firmware.result != 'success'
         run: |
-          echo "::error title=X Test failed::image: ${{ needs.resolve_image.result }}, matrix: ${{ needs.generate_target_matrix.result }}, build: ${{ needs.build_firmware.result }}"
+          echo "::error title=X Test failed::Build Matrix Result: ${{ needs.build_firmware.result }}"
           exit 1
       - name: All firmware builds succeeded or skipped
         run: echo "::notice title=✓ Test passed or skipped::Build was successful or skipped due to no relevant changes."
@@ -137,7 +114,9 @@ jobs:
           # Note: If there is no release name specified, releases created in
           # the GitHub UI do not trigger a failure and are modified instead.
           draft: false
-          prerelease: false
+          # A Parker tag is a pre-release and must not become "Latest".
+          prerelease: ${{ contains(github.ref_name, 'parker') }}
+          make_latest: ${{ !contains(github.ref_name, 'parker') && 'true' || 'false' }}
           # Note: Release notes are only auto-generated if the release was
           # created by the Github Action and was not created in the Github UI.
           generate_release_notes: true
