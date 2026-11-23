@@ -209,7 +209,7 @@ index 00000000..653bf059
 ++ 			sdmmc0ext_pins: sdmmc0ext-pins {
 diff --git a/patches/openwrt/0023-rockchip-add-Wi-Fi-support-for-NanoPi-R2S-Plus.patch b/patches/openwrt/0023-rockchip-add-Wi-Fi-support-for-NanoPi-R2S-Plus.patch
 new file mode 100644
-index 00000000..8016f0e7
+index 00000000..de0e6a00
 --- /dev/null
 +++ b/patches/openwrt/0023-rockchip-add-Wi-Fi-support-for-NanoPi-R2S-Plus.patch
 @@ -0,0 +1,134 @@
@@ -233,7 +233,7 @@ index 00000000..8016f0e7
 +Assisted-by: Claude:claude-opus-5-5
 +
 +diff --git a/target/linux/rockchip/image/armv8.mk b/target/linux/rockchip/image/armv8.mk
-+index 3e973b8202da836217ced3af81d2ecc2f5ab7ffb..9d26b336af0abc74a855df7c0aa93420f0628674 100644
++index 597ed72cb373266a53ccd73ecf5f13c76dcbea2f..96d936895dd03aaa7a85480f1819a1bf07b33a67 100644
 +--- a/target/linux/rockchip/image/armv8.mk
 ++++ b/target/linux/rockchip/image/armv8.mk
 +@@ -124,7 +124,7 @@ define Device/friendlyarm_nanopi-r2s-plus
@@ -349,7 +349,7 @@ index 00000000..8016f0e7
 +++};
 diff --git a/patches/openwrt/0024-mac80211-rtw88-backport-AP-mode-fixes-from-rtw-next.patch b/patches/openwrt/0024-mac80211-rtw88-backport-AP-mode-fixes-from-rtw-next.patch
 new file mode 100644
-index 00000000..22a1ef22
+index 00000000..6954dcfb
 --- /dev/null
 +++ b/patches/openwrt/0024-mac80211-rtw88-backport-AP-mode-fixes-from-rtw-next.patch
 @@ -0,0 +1,386 @@
@@ -374,15 +374,15 @@ index 00000000..22a1ef22
 +Assisted-by: Claude:claude-fable-5-1
 +
 +diff --git a/package/kernel/mac80211/Makefile b/package/kernel/mac80211/Makefile
-+index 40aac6fd26bbc3f17b1a2b29ec532e537f405fc0..04af0748d98dd030f5f020f463d3cfdda6b96e8d 100644
++index 8fbe002df5b0887ee2f5677c71bdf6284f0dc77e..27d1dd7d264392a14d85bfaa55fb32277e331758 100644
 +--- a/package/kernel/mac80211/Makefile
 ++++ b/package/kernel/mac80211/Makefile
 +@@ -12,7 +12,7 @@ PKG_NAME:=mac80211
 + 
 + PKG_SOURCE_VERSION:=7.2
 + PKG_VERSION:=$(subst -,_,$(PKG_SOURCE_VERSION))
-+-PKG_RELEASE:=13
-++PKG_RELEASE:=14
++-PKG_RELEASE:=17
+++PKG_RELEASE:=18
 + PKG_LICENSE:=GPL-2.0-only
 + PKG_LICENSE_FILES:=COPYING
 + 
@@ -741,7 +741,7 @@ index 00000000..22a1ef22
 ++ #define REG_RXTSF_OFFSET_CCK	0x055E
 diff --git a/patches/openwrt/0025-mac80211-rtw88-fix-AP-mode-stall-on-SDIO-and-PCIe.patch b/patches/openwrt/0025-mac80211-rtw88-fix-AP-mode-stall-on-SDIO-and-PCIe.patch
 new file mode 100644
-index 00000000..f62e9030
+index 00000000..023ebc93
 --- /dev/null
 +++ b/patches/openwrt/0025-mac80211-rtw88-fix-AP-mode-stall-on-SDIO-and-PCIe.patch
 @@ -0,0 +1,132 @@
@@ -766,15 +766,15 @@ index 00000000..f62e9030
 +Assisted-by: Claude:claude-fable-5-1
 +
 +diff --git a/package/kernel/mac80211/Makefile b/package/kernel/mac80211/Makefile
-+index 04af0748d98dd030f5f020f463d3cfdda6b96e8d..19e7c577e48ab6dfe8c18b2e5e97b26ea7210375 100644
++index 27d1dd7d264392a14d85bfaa55fb32277e331758..4141d37301e04f38eed484262c86266f12f6df36 100644
 +--- a/package/kernel/mac80211/Makefile
 ++++ b/package/kernel/mac80211/Makefile
 +@@ -12,7 +12,7 @@ PKG_NAME:=mac80211
 + 
 + PKG_SOURCE_VERSION:=7.2
 + PKG_VERSION:=$(subst -,_,$(PKG_SOURCE_VERSION))
-+-PKG_RELEASE:=14
-++PKG_RELEASE:=15
++-PKG_RELEASE:=18
+++PKG_RELEASE:=19
 + PKG_LICENSE:=GPL-2.0-only
 + PKG_LICENSE_FILES:=COPYING
 + 
@@ -879,7 +879,7 @@ index 00000000..f62e9030
 ++ 		queue = ac_to_hwq[IEEE80211_AC_BE];
 diff --git a/patches/openwrt/0026-mac80211-rtw88-add-802.11s-mesh-point-support.patch b/patches/openwrt/0026-mac80211-rtw88-add-802.11s-mesh-point-support.patch
 new file mode 100644
-index 00000000..053ab6fb
+index 00000000..1c17cd07
 --- /dev/null
 +++ b/patches/openwrt/0026-mac80211-rtw88-add-802.11s-mesh-point-support.patch
 @@ -0,0 +1,412 @@
@@ -913,15 +913,15 @@ index 00000000..053ab6fb
 +Assisted-by: Claude:claude-fable-5-2 Claude:claude-opus-5-5
 +
 +diff --git a/package/kernel/mac80211/Makefile b/package/kernel/mac80211/Makefile
-+index 19e7c577e48ab6dfe8c18b2e5e97b26ea7210375..eb01ab45df0a1be63fe44745c7b2b32d12406028 100644
++index 4141d37301e04f38eed484262c86266f12f6df36..a14061a91ab6c115fa9bd210bca952a953ef2291 100644
 +--- a/package/kernel/mac80211/Makefile
 ++++ b/package/kernel/mac80211/Makefile
 +@@ -12,7 +12,7 @@ PKG_NAME:=mac80211
 + 
 + PKG_SOURCE_VERSION:=7.2
 + PKG_VERSION:=$(subst -,_,$(PKG_SOURCE_VERSION))
-+-PKG_RELEASE:=15
-++PKG_RELEASE:=16
++-PKG_RELEASE:=19
+++PKG_RELEASE:=20
 + PKG_LICENSE:=GPL-2.0-only
 + PKG_LICENSE_FILES:=COPYING
 + 
@@ -1297,7 +1297,7 @@ index 00000000..053ab6fb
 ++ 
 diff --git a/patches/openwrt/0027-mac80211-rtw88-make-a-secured-mesh-work-on-backports-7.2.patch b/patches/openwrt/0027-mac80211-rtw88-make-a-secured-mesh-work-on-backports-7.2.patch
 new file mode 100644
-index 00000000..6bb717c6
+index 00000000..931530da
 --- /dev/null
 +++ b/patches/openwrt/0027-mac80211-rtw88-make-a-secured-mesh-work-on-backports-7.2.patch
 @@ -0,0 +1,105 @@
@@ -1330,15 +1330,15 @@ index 00000000..6bb717c6
 +Assisted-by: Claude:claude-fable-5-2 Claude:claude-opus-5-5
 +
 +diff --git a/package/kernel/mac80211/Makefile b/package/kernel/mac80211/Makefile
-+index eb01ab45df0a1be63fe44745c7b2b32d12406028..8fbe002df5b0887ee2f5677c71bdf6284f0dc77e 100644
++index a14061a91ab6c115fa9bd210bca952a953ef2291..13afab0f5a55253a3d32a6230759420a0d7824ac 100644
 +--- a/package/kernel/mac80211/Makefile
 ++++ b/package/kernel/mac80211/Makefile
 +@@ -12,7 +12,7 @@ PKG_NAME:=mac80211
 + 
 + PKG_SOURCE_VERSION:=7.2
 + PKG_VERSION:=$(subst -,_,$(PKG_SOURCE_VERSION))
-+-PKG_RELEASE:=16
-++PKG_RELEASE:=17
++-PKG_RELEASE:=20
+++PKG_RELEASE:=21
 + PKG_LICENSE:=GPL-2.0-only
 + PKG_LICENSE_FILES:=COPYING
 + 
