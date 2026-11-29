@@ -9,7 +9,6 @@
 GLUON_SITE_FEEDS='community'
 
 PACKAGES_COMMUNITY_REPO=https://github.com/freifunkMUC/community-packages.git
-PACKAGES_COMMUNITY_COMMIT=f1bbc20a1c53c5f1370f2148a74e7be74066cb6a
-# TODO: back to parker-release-2026.11 after community-packages#75 merges
-PACKAGES_COMMUNITY_BRANCH=awlx-parker-next-standby-carry
+PACKAGES_COMMUNITY_COMMIT=e746deec4226247c97b857b2011bb718bfd1f29d
+PACKAGES_COMMUNITY_BRANCH=parker-release-2026.11
 
