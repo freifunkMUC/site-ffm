@@ -9,8 +9,8 @@
 GLUON_SITE_FEEDS='community'
 
 PACKAGES_COMMUNITY_REPO=https://github.com/freifunkMUC/community-packages.git
-PACKAGES_COMMUNITY_COMMIT=e746deec4226247c97b857b2011bb718bfd1f29d
-PACKAGES_COMMUNITY_BRANCH=parker-release-2026.11
+PACKAGES_COMMUNITY_COMMIT=feb9515504f4b39dee7c9a42d70a81d32939e454
+PACKAGES_COMMUNITY_BRANCH=awlx-parker-log-fixes
 
 # FFBS rewrote main-ffbs-next on gitli. This keeps the commit that
 # gluon-parker 029ea60 pins.
