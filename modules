@@ -9,7 +9,6 @@
 GLUON_SITE_FEEDS='community'
 
 PACKAGES_COMMUNITY_REPO=https://github.com/freifunkMUC/community-packages.git
-PACKAGES_COMMUNITY_COMMIT=93f29866b3292f7b697560de9c7af2851b538cca
-# TODO: back to parker-release-2026.11 after the aquila community-packages PR merges
-PACKAGES_COMMUNITY_BRANCH=awlx-parker-aquila-mac-fix
+PACKAGES_COMMUNITY_COMMIT=3abe85e09d9c2b87c10cc86af62c470df9ce8861
+PACKAGES_COMMUNITY_BRANCH=parker-release-2026.11
 
