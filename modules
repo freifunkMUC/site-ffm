@@ -9,8 +9,9 @@
 GLUON_SITE_FEEDS='community'
 
 PACKAGES_COMMUNITY_REPO=https://github.com/freifunkMUC/community-packages.git
-PACKAGES_COMMUNITY_COMMIT=f012c5836af26c3f3a5fbcbca9a7695718716648
-PACKAGES_COMMUNITY_BRANCH=parker-release-2026.11
+PACKAGES_COMMUNITY_COMMIT=93f29866b3292f7b697560de9c7af2851b538cca
+# TODO: back to parker-release-2026.11 after the aquila community-packages PR merges
+PACKAGES_COMMUNITY_BRANCH=awlx-parker-aquila-mac-fix
 
 # FFBS rewrote main-ffbs-next on gitli. This keeps the commit that
 # gluon-parker 029ea60 pins.
