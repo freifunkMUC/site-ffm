@@ -3,7 +3,7 @@ Date: Sat, 28 Nov 2026 14:51:35 +0100
 Subject: patches: openwrt: rockchip: wait after SD card power-off
  on NanoPi R2S
 
-Set power-off-delay-us to one second in the NanoPi R2S device tree. A
+Set power-off-delay-us to 10 ms in the NanoPi R2S device tree. A
 UHS SD card is otherwise probably still in 1.8V signalling when the SoC
 is reset, so that the boot ROM and U-Boot cannot read it and the board
 hangs after a reboot or sysupgrade until the power is cycled. The cause
@@ -26,7 +26,7 @@ index 0000000..5b93581
 +Date: Sat, 28 Nov 2026 14:51:34 +0100
 +Subject: [PATCH 2/2] rockchip: nanopi-r2s: wait after SD card power-off
 +
-+Set power-off-delay-us to one second in the NanoPi R2S device tree so
++Set power-off-delay-us to 10 ms in the NanoPi R2S device tree so
 +that the SD card can discharge before the SoC is reset. This is meant to
 +fix the hang after a reboot or sysupgrade without disabling UHS.
 +
@@ -56,7 +56,7 @@ index 0000000..5b93581
 ++and U-Boot talk to the card at 3.3V and cannot read it.
 ++
 ++The core waits only 1 ms after it has switched the card supply off.
-++Set power-off-delay-us to one second so that the card can discharge
+++Set power-off-delay-us to 10 ms so that the card can discharge
 ++before the SoC is reset. This keeps the UHS modes of the card enabled.
 ++
 ++Signed-off-by: T0biii <5702338+T0biii@users.noreply.github.com>
@@ -72,7 +72,7 @@ index 0000000..5b93581
 ++ 	disable-wp;
 ++ 	pinctrl-0 = <&sdmmc0_clk>, <&sdmmc0_cmd>, <&sdmmc0_dectn>, <&sdmmc0_bus4>;
 ++ 	pinctrl-names = "default";
-+++	power-off-delay-us = <1000000>;
++++	power-off-delay-us = <10000>;
 ++ 	sd-uhs-sdr12;
 ++ 	sd-uhs-sdr25;
 ++ 	sd-uhs-sdr50;
