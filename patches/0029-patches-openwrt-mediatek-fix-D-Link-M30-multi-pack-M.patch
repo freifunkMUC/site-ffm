@@ -1,4 +1,4 @@
-From fee9079a3126adbe86c327b0c85c85ef4a10f344 Mon Sep 17 00:00:00 2001
+From 1774aed391a176b2fc455a25c7dc08becb23d90f Mon Sep 17 00:00:00 2001
 From: Grische <github@grische.xyz>
 Date: Mon, 23 Nov 2026 18:41:32 +0100
 Subject: [PATCH 5/5] patches/openwrt: mediatek: fix D-Link M30 multi-pack MAC
@@ -17,11 +17,11 @@ Assisted-by: Claude:claude-opus-5-5
 
 diff --git a/patches/openwrt/0027-mediatek-filogic-fix-D-Link-M30-MAC-addresses-on-mul.patch b/patches/openwrt/0027-mediatek-filogic-fix-D-Link-M30-MAC-addresses-on-mul.patch
 new file mode 100644
-index 00000000..ee261fac
+index 00000000..e30492f4
 --- /dev/null
 +++ b/patches/openwrt/0027-mediatek-filogic-fix-D-Link-M30-MAC-addresses-on-mul.patch
 @@ -0,0 +1,53 @@
-+From 33f6626f0f9ea9df77a2183982f3cc2a41b61152 Mon Sep 17 00:00:00 2001
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 +From: Grische <github@grische.xyz>
 +Date: Fri, 20 Nov 2026 23:30:29 +0100
 +Subject: [PATCH] mediatek: filogic: fix D-Link M30 MAC addresses on multi-pack
@@ -48,10 +48,10 @@ index 00000000..ee261fac
 + 1 file changed, 2 insertions(+), 7 deletions(-)
 +
 +diff --git a/target/linux/mediatek/dts/mt7981b-dlink-aquila-pro-ai-m30-a1.dts b/target/linux/mediatek/dts/mt7981b-dlink-aquila-pro-ai-m30-a1.dts
-+index cbb32c7b1e..fd610743d6 100644
++index 579034f3..914130cb 100644
 +--- a/target/linux/mediatek/dts/mt7981b-dlink-aquila-pro-ai-m30-a1.dts
 ++++ b/target/linux/mediatek/dts/mt7981b-dlink-aquila-pro-ai-m30-a1.dts
-+@@ -205,17 +205,12 @@
++@@ -203,17 +203,12 @@
 + 				read-only;
 + 
 + 				nvmem-layout {
@@ -67,7 +67,7 @@ index 00000000..ee261fac
 + 						#nvmem-cell-cells = <1>;
 + 					};
 + 				};
-+-				
++-
 + 			};
 + 
 + 			partition@69c0000 {
