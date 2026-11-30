@@ -1,0 +1,99 @@
+From 428dc14d3cdd168bdbdb872c7100bf5825280601 Mon Sep 17 00:00:00 2001
+From: Grische <github@grische.xyz>
+Date: Mon, 30 Nov 2026 13:04:31 +0100
+Subject: [PATCH] qualcommax-ipq60xx: add support for Netgear WAX610
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Add the qualcommax-ipq60xx target with the Netgear WAX610 and WAX610Y.
+
+The WAX610Y shares the hardware and images of the WAX610 and only
+differs in its board data file.
+
+Assisted-by: Copilot:gpt-6.2-astra
+Tested-by: Sören Skaarup <freifunk_nordm4nn@gmx.de>
+Signed-off-by: Grische <github@grische.xyz>
+(cherry picked from commit 170a9c9a0ef105bae445883fe02b8555a76dd8dc)
+---
+ .github/filters.yml             | 10 ++++++++++
+ docs/user/supported_devices.rst |  7 +++++++
+ targets/qualcommax-ipq60xx      | 14 ++++++++++++++
+ targets/targets.mk              |  1 +
+ 4 files changed, 32 insertions(+)
+ create mode 100644 targets/qualcommax-ipq60xx
+
+diff --git a/.github/filters.yml b/.github/filters.yml
+index ca837197..c56ea21c 100644
+--- a/.github/filters.yml
++++ b/.github/filters.yml
+@@ -195,6 +195,16 @@
+     "targets/generic",
+     "targets/targets.mk"
+   ],
++  "qualcommax-ipq60xx": [
++    "targets/qualcommax-ipq60xx",
++    ".github/workflows/build-gluon.yml",
++    "modules",
++    "Makefile",
++    "patches/**",
++    "scripts/**",
++    "targets/generic",
++    "targets/targets.mk"
++  ],
+   "qualcommax-ipq807x": [
+     "targets/qualcommax-ipq807x",
+     ".github/workflows/build-gluon.yml",
+diff --git a/docs/user/supported_devices.rst b/docs/user/supported_devices.rst
+index efe2a238..a4aa8ad4 100644
+--- a/docs/user/supported_devices.rst
++++ b/docs/user/supported_devices.rst
+@@ -479,6 +479,13 @@ qualcommax-ipq50xx
+ 
+   - MX5500
+ 
++qualcommax-ipq60xx
++------------------
++
++* Netgear
++
++  - WAX610
++
+ qualcommax-ipq807x
+ ------------------
+ 
+diff --git a/targets/qualcommax-ipq60xx b/targets/qualcommax-ipq60xx
+new file mode 100644
+index 00000000..081d7da2
+--- /dev/null
++++ b/targets/qualcommax-ipq60xx
+@@ -0,0 +1,14 @@
++local ui_factory = {
++	factory = '-squashfs-ui-factory',
++	factory_ext = '.tar',
++}
++
++-- Netgear
++
++device('netgear-wax610', 'netgear_wax610', ui_factory)
++
++device('netgear-wax610y', 'netgear_wax610y', {
++	factory = '-squashfs-ui-factory',
++	factory_ext = '.tar',
++	broken = true, -- untested
++})
+diff --git a/targets/targets.mk b/targets/targets.mk
+index fab7f338..4e609b80 100644
+--- a/targets/targets.mk
++++ b/targets/targets.mk
+@@ -17,6 +17,7 @@ $(eval $(call GluonTarget,mvebu,cortexa53))
+ $(eval $(call GluonTarget,mpc85xx,p1010))
+ $(eval $(call GluonTarget,mpc85xx,p1020))
+ $(eval $(call GluonTarget,qualcommax,ipq50xx))
++$(eval $(call GluonTarget,qualcommax,ipq60xx))
+ $(eval $(call GluonTarget,qualcommax,ipq807x))
+ $(eval $(call GluonTarget,ramips,mt7620))
+ $(eval $(call GluonTarget,ramips,mt7621))
+-- 
+2.54.0
+
