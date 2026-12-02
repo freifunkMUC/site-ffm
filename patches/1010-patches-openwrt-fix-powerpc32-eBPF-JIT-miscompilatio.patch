@@ -1,4 +1,4 @@
-From 32951f58762b8b07bbe1aba7aaae43d145ec2d82 Mon Sep 17 00:00:00 2001
+From e850623546b6edb253a1043285436d1d2b9b9b41 Mon Sep 17 00:00:00 2001
 From: Grische <github@grische.xyz>
 Date: Sun, 22 Nov 2026 14:01:25 +0000
 Subject: [PATCH] patches/openwrt: fix powerpc32 eBPF JIT miscompilations
@@ -18,21 +18,24 @@ In BPF-to-BPF calls, the callee gets the upper half of BPF_REG_1 as its
 first argument and returns only the lower half of BPF_REG_0 (both since
 51c66ad849a7), and it doesn't receive BPF_REG_5 (since 7dd0e2848764).
 
-Carry the fixes as pending kernel patches until they are upstream.
+Carry Lukas Stockner's seven fixes through 8258c3e8eed8 as pending
+patches for Linux 6.6.151. The revised MOV folding handles in-place
+operands and zero-extension, preserves sign-extension, and skips jump
+targets so branches do not execute a preceding MOV.
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Assisted-by: Claude:claude-opus-5.5 Copilot:gpt-6.2-astra
 ---
- ...x-powerpc32-eBPF-JIT-miscompilations.patch | 300 ++++++++++++++++++
- 1 file changed, 300 insertions(+)
+ ...x-powerpc32-eBPF-JIT-miscompilations.patch | 578 ++++++++++++++++++
+ 1 file changed, 578 insertions(+)
  create mode 100644 patches/openwrt/0023-kernel-fix-powerpc32-eBPF-JIT-miscompilations.patch
 
 diff --git a/patches/openwrt/0023-kernel-fix-powerpc32-eBPF-JIT-miscompilations.patch b/patches/openwrt/0023-kernel-fix-powerpc32-eBPF-JIT-miscompilations.patch
 new file mode 100644
-index 0000000..3cdaa7f
+index 0000000..2c0047c
 --- /dev/null
 +++ b/patches/openwrt/0023-kernel-fix-powerpc32-eBPF-JIT-miscompilations.patch
-@@ -0,0 +1,300 @@
-+From e82981a84a414c8082116a716b6b8c9b1e4178d3 Mon Sep 17 00:00:00 2001
+@@ -0,0 +1,578 @@
++From 7e1cc2368cdb834d10105f0eb00772fc8e58e149 Mon Sep 17 00:00:00 2001
 +From: Grische <github@grische.xyz>
 +Date: Sun, 22 Nov 2026 14:01:25 +0000
 +Subject: [PATCH] kernel: fix powerpc32 eBPF JIT miscompilations
@@ -64,31 +67,39 @@ index 0000000..3cdaa7f
 +A program that passes its arguments on to a call or tail call without
 +using them can also have those registers overwritten.
 +
-+Add the fixes as pending patches. They are backported from a series
-+that is not upstream yet.
++Carry Lukas Stockner's seven fixes through 8258c3e8eed8 as pending
++patches for Linux 6.6.151. The revised MOV folding handles in-place
++operands and zero-extension, preserves sign-extension, and skips jump
++targets so branches do not execute a preceding MOV.
 +
-+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
++Assisted-by: Claude:claude-opus-5.5 Copilot:gpt-6.2-astra
 +---
-+ ...fix-argument-passing-for-subprograms.patch | 85 +++++++++++++++++++
-+ ...tch-fifth-argument-in-BPF-subprogram.patch | 32 +++++++
-+ ...rk-all-argument-registers-seen-in-fu.patch | 69 +++++++++++++++
-+ ...n-t-fold-MOV-into-instructions-that-.patch | 40 +++++++++
-+ 4 files changed, 226 insertions(+)
++ ...fix-argument-passing-for-subprograms.patch |  85 +++++++++++
++ ...tch-fifth-argument-in-BPF-subprogram.patch |  32 ++++
++ ...rk-all-argument-registers-seen-in-fu.patch |  69 +++++++++
++ ...n-t-fold-MOVSX-into-following-instru.patch |  31 ++++
++ ...x-MOV-folding-with-in-place-operatio.patch |  38 +++++
++ ...-use-src2_reg-for-all-ALU-operations.patch | 137 ++++++++++++++++++
++ ...bpf-don-t-fold-MOV-into-jump-targets.patch |  89 ++++++++++++
++ 7 files changed, 481 insertions(+)
 + create mode 100644 target/linux/generic/pending-6.6/343-powerpc32-bpf-fix-argument-passing-for-subprograms.patch
 + create mode 100644 target/linux/generic/pending-6.6/344-powerpc32-bpf-fetch-fifth-argument-in-BPF-subprogram.patch
 + create mode 100644 target/linux/generic/pending-6.6/345-powerpc32-bpf-mark-all-argument-registers-seen-in-fu.patch
-+ create mode 100644 target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOV-into-instructions-that-.patch
++ create mode 100644 target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOVSX-into-following-instru.patch
++ create mode 100644 target/linux/generic/pending-6.6/347-powerpc32-bpf-fix-MOV-folding-with-in-place-operatio.patch
++ create mode 100644 target/linux/generic/pending-6.6/348-powerpc32-bpf-use-src2_reg-for-all-ALU-operations.patch
++ create mode 100644 target/linux/generic/pending-6.6/349-powerpc32-bpf-don-t-fold-MOV-into-jump-targets.patch
 +
 +diff --git a/target/linux/generic/pending-6.6/343-powerpc32-bpf-fix-argument-passing-for-subprograms.patch b/target/linux/generic/pending-6.6/343-powerpc32-bpf-fix-argument-passing-for-subprograms.patch
 +new file mode 100644
-+index 0000000..d326c52
++index 0000000..c792408
 +--- /dev/null
 ++++ b/target/linux/generic/pending-6.6/343-powerpc32-bpf-fix-argument-passing-for-subprograms.patch
 +@@ -0,0 +1,85 @@
-++From d7756fdcc4a81348e2e42a6031f6d2b0e8f82a26 Mon Sep 17 00:00:00 2001
+++From a73ecc862622b3dc8f89613bd32d87feba1ecd02 Mon Sep 17 00:00:00 2001
 ++From: Lukas Stockner <lukas@lukasstockner.de>
 ++Date: Fri, 20 Nov 2026 15:21:53 +0100
-++Subject: [PATCH 1/4] powerpc32/bpf: fix argument passing for subprograms
+++Subject: [PATCH 1/7] powerpc32/bpf: fix argument passing for subprograms
 ++
 ++Main programs receive a single 32-bit pointer as the first argument,
 ++so the current prologue converts it to the 64-bit BPF_REG_1 by moving
@@ -172,14 +183,14 @@ index 0000000..3cdaa7f
 ++ 
 +diff --git a/target/linux/generic/pending-6.6/344-powerpc32-bpf-fetch-fifth-argument-in-BPF-subprogram.patch b/target/linux/generic/pending-6.6/344-powerpc32-bpf-fetch-fifth-argument-in-BPF-subprogram.patch
 +new file mode 100644
-+index 0000000..d817520
++index 0000000..8e2560d
 +--- /dev/null
 ++++ b/target/linux/generic/pending-6.6/344-powerpc32-bpf-fetch-fifth-argument-in-BPF-subprogram.patch
 +@@ -0,0 +1,32 @@
-++From aac99aa8ddbb618839e7e91c75f5a42e6e2ca26b Mon Sep 17 00:00:00 2001
+++From 72bb9dd68b82de1e5a6c353a6b0f3af25c37f6ca Mon Sep 17 00:00:00 2001
 ++From: Lukas Stockner <lukas@lukasstockner.de>
 ++Date: Fri, 20 Nov 2026 15:31:41 +0100
-++Subject: [PATCH 2/4] powerpc32/bpf: fetch fifth argument in BPF subprograms
+++Subject: [PATCH 2/7] powerpc32/bpf: fetch fifth argument in BPF subprograms
 ++
 ++Commit 7dd0e2848764 ("powerpc/bpf/32: BPF prog is never called with more
 ++than one arg") removed the BPF_REG_5 load since it's not used for program
@@ -210,14 +221,14 @@ index 0000000..3cdaa7f
 ++ 		EMIT(PPC_RAW_LI(bpf_to_ppc(BPF_REG_FP) - 1, 0));
 +diff --git a/target/linux/generic/pending-6.6/345-powerpc32-bpf-mark-all-argument-registers-seen-in-fu.patch b/target/linux/generic/pending-6.6/345-powerpc32-bpf-mark-all-argument-registers-seen-in-fu.patch
 +new file mode 100644
-+index 0000000..60a7f22
++index 0000000..355fad1
 +--- /dev/null
 ++++ b/target/linux/generic/pending-6.6/345-powerpc32-bpf-mark-all-argument-registers-seen-in-fu.patch
 +@@ -0,0 +1,69 @@
-++From 63cc0b48408b5f310293162cf171af546079e902 Mon Sep 17 00:00:00 2001
+++From 87c16ed2f06cbee25bf6e8b53c0632d907f8153b Mon Sep 17 00:00:00 2001
 ++From: Lukas Stockner <lukas@lukasstockner.de>
 ++Date: Fri, 20 Nov 2026 15:33:37 +0100
-++Subject: [PATCH 3/4] powerpc32/bpf: mark all argument registers seen in
+++Subject: [PATCH 3/7] powerpc32/bpf: mark all argument registers seen in
 ++ function calls
 ++
 ++The JIT code tracks which registers are used and remaps based on that,
@@ -283,35 +294,26 @@ index 0000000..3cdaa7f
 ++ 			ctx->seen |= SEEN_TAILCALL;
 ++ 			ret = bpf_jit_emit_tail_call(image, ctx, addrs[i + 1]);
 ++ 			if (ret < 0)
-+diff --git a/target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOV-into-instructions-that-.patch b/target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOV-into-instructions-that-.patch
++diff --git a/target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOVSX-into-following-instru.patch b/target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOVSX-into-following-instru.patch
 +new file mode 100644
-+index 0000000..c730efb
++index 0000000..43610ea
 +--- /dev/null
-++++ b/target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOV-into-instructions-that-.patch
-+@@ -0,0 +1,40 @@
-++From 60c29b687fcc54ca8e56c05d0088550c8b880dd3 Mon Sep 17 00:00:00 2001
+++++ b/target/linux/generic/pending-6.6/346-powerpc32-bpf-don-t-fold-MOVSX-into-following-instru.patch
++@@ -0,0 +1,31 @@
+++From c3964f91e738fe64dddc21d6b57d71a802496b16 Mon Sep 17 00:00:00 2001
 ++From: Lukas Stockner <lukas@lukasstockner.de>
-++Date: Sun, 22 Nov 2026 12:38:47 +0100
-++Subject: [PATCH 4/4] powerpc32/bpf: don't fold MOV into instructions that use
-++ dst_reg
+++Date: Sat, 28 Nov 2026 22:40:57 +0100
+++Subject: [PATCH 4/7] powerpc32/bpf: don't fold MOVSX into following
+++ instruction
 ++
 ++The PPC32 eBPF JIT folds MOVs followed by an ALU operation to the same
-++destination into 3-operand PPC instructions by dropping the MOV and
-++reusing its source as the second operand for the second instruction.
+++destination into 3-operand PPC instructions, but currently it doesn't
+++check whether the MOV is supposed to perform sign-extension, so MOVSX
+++effectively gets transformed into a plain MOV.
 ++
-++That is wrong when the second instruction also uses the destination
-++register as its source, since the MOV that would have assigned it
-++is dropped, so the folded instruction will end up using the previous
-++content of the register.
+++To fix this, just skip 3-op folding for MOVSX.
 ++
-++For example, "r2 = r1; r2 += r2" gets folded to "r2 = r1 + r2", while
-++the correct result would be 2 * r1.
-++
-++In particular, this also happens for zero-extension MOVs inserted by the
-++verifier, where "r2 = r1; w2 = w2" becomes just "w2 = w2", so the actual
-++assignment is skipped.
-++
-++Fixes: 19daf0aef84f ("powerpc/bpf/32: perform three operands ALU operations")
+++Fixes: 8ecf3c1dab1c ("powerpc/bpf/32: Fix failing test_bpf tests")
 ++Signed-off-by: Lukas Stockner <lukas@lukasstockner.de>
 ++---
 ++ arch/powerpc/net/bpf_jit_comp32.c | 3 ++-
@@ -319,19 +321,295 @@ index 0000000..3cdaa7f
 ++
 ++--- a/arch/powerpc/net/bpf_jit_comp32.c
 +++++ b/arch/powerpc/net/bpf_jit_comp32.c
-++@@ -327,7 +327,8 @@ int bpf_jit_build_body(struct bpf_prog *
+++@@ -327,7 +327,8 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
 ++ 		if (i && (BPF_CLASS(code) == BPF_ALU64 || BPF_CLASS(code) == BPF_ALU) &&
 ++ 		    (BPF_CLASS(prevcode) == BPF_ALU64 || BPF_CLASS(prevcode) == BPF_ALU) &&
 ++ 		    BPF_OP(prevcode) == BPF_MOV && BPF_SRC(prevcode) == BPF_X &&
 ++-		    insn[i - 1].dst_reg == insn[i].dst_reg && insn[i - 1].imm != 1) {
 +++		    insn[i - 1].dst_reg == insn[i].dst_reg && insn[i - 1].imm != 1 &&
-+++		    !(BPF_SRC(code) == BPF_X && insn[i].src_reg == insn[i].dst_reg)) {
++++		    insn[i - 1].off == 0) {
 ++ 			src2_reg = bpf_to_ppc(insn[i - 1].src_reg);
 ++ 			src2_reg_h = src2_reg - 1;
 ++ 			ctx->idx = addrs[i - 1] / 4;
-+-- 
-+2.47.3
-+
--- 
-2.47.3
-
++diff --git a/target/linux/generic/pending-6.6/347-powerpc32-bpf-fix-MOV-folding-with-in-place-operatio.patch b/target/linux/generic/pending-6.6/347-powerpc32-bpf-fix-MOV-folding-with-in-place-operatio.patch
++new file mode 100644
++index 0000000..b483c88
++--- /dev/null
+++++ b/target/linux/generic/pending-6.6/347-powerpc32-bpf-fix-MOV-folding-with-in-place-operatio.patch
++@@ -0,0 +1,38 @@
+++From 816b918b683940b10a4fdd563dc6d63a28c24e05 Mon Sep 17 00:00:00 2001
+++From: Lukas Stockner <lukas@lukasstockner.de>
+++Date: Sat, 28 Nov 2026 22:49:22 +0100
+++Subject: [PATCH 5/7] powerpc32/bpf: fix MOV folding with in-place operations
+++
+++The current 3-operand folding combines a MOV to a register with a
+++subsequent ALU operation to the same register into 3-op instructions,
+++which use the source of the MOV and the operand of the ALU op as
+++the two source operands.
+++
+++However, if the source of the ALU op is the same register that the
+++previous MOV was supposed to go to, the resulting instruction will
+++end up using the previous content of the destination register.
+++For example, "r2 = r1; r2 += r2" gets folded to "r2 = r1 + r2", while
+++the correct result would be "r2 = r1 + r1".
+++
+++Therefore, check for this, and use the MOV source for both operands
+++in that case.
+++
+++Fixes: 19daf0aef84f ("powerpc/bpf/32: perform three operands ALU operations")
+++Signed-off-by: Lukas Stockner <lukas@lukasstockner.de>
+++---
+++ arch/powerpc/net/bpf_jit_comp32.c | 4 ++++
+++ 1 file changed, 4 insertions(+)
+++
+++--- a/arch/powerpc/net/bpf_jit_comp32.c
++++++ b/arch/powerpc/net/bpf_jit_comp32.c
+++@@ -331,6 +331,10 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 		    insn[i - 1].off == 0) {
+++ 			src2_reg = bpf_to_ppc(insn[i - 1].src_reg);
+++ 			src2_reg_h = src2_reg - 1;
++++			if (BPF_SRC(code) == BPF_X && insn[i].src_reg == insn[i - 1].dst_reg) {
++++				src_reg = src2_reg;
++++				src_reg_h = src2_reg_h;
++++			}
+++ 			ctx->idx = addrs[i - 1] / 4;
+++ 		}
+++ 
++diff --git a/target/linux/generic/pending-6.6/348-powerpc32-bpf-use-src2_reg-for-all-ALU-operations.patch b/target/linux/generic/pending-6.6/348-powerpc32-bpf-use-src2_reg-for-all-ALU-operations.patch
++new file mode 100644
++index 0000000..36ee378
++--- /dev/null
+++++ b/target/linux/generic/pending-6.6/348-powerpc32-bpf-use-src2_reg-for-all-ALU-operations.patch
++@@ -0,0 +1,137 @@
+++From 314f12c7885d11d61956ca01792908f9432938d0 Mon Sep 17 00:00:00 2001
+++From: Lukas Stockner <lukas@lukasstockner.de>
+++Date: Sat, 28 Nov 2026 22:59:54 +0100
+++Subject: [PATCH 6/7] powerpc32/bpf: use src2_reg for all ALU operations
+++
+++ALU operations in the PPC32 eBPF JIT are supposed to use src2_reg, not
+++dst_reg, as the second source operand in order to work correctly when
+++a MOV was folded into them.
+++
+++However, a few operations don't correctly do this yet, so fix them.
+++
+++Fixes: 19daf0aef84f ("powerpc/bpf/32: perform three operands ALU operations")
+++Signed-off-by: Lukas Stockner <lukas@lukasstockner.de>
+++---
+++ arch/powerpc/net/bpf_jit_comp32.c | 33 +++++++++++++++++++++++++++------
+++ 1 file changed, 27 insertions(+), 6 deletions(-)
+++
+++--- a/arch/powerpc/net/bpf_jit_comp32.c
++++++ b/arch/powerpc/net/bpf_jit_comp32.c
+++@@ -455,7 +455,7 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 			} else if (imm > 0 && is_power_of_2(imm)) {
+++ 				imm = ilog2(imm);
+++ 				EMIT(PPC_RAW_RLWINM(dst_reg_h, src2_reg_h, imm, 0, 31 - imm));
+++-				EMIT(PPC_RAW_RLWIMI(dst_reg_h, dst_reg, imm, 32 - imm, 31));
++++				EMIT(PPC_RAW_RLWIMI(dst_reg_h, src2_reg, imm, 32 - imm, 31));
+++ 				EMIT(PPC_RAW_SLWI(dst_reg, src2_reg, imm));
+++ 			} else {
+++ 				bpf_set_seen_register(ctx, tmp_reg);
+++@@ -533,6 +533,7 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 				EMIT(PPC_RAW_SUBFZE(dst_reg_h, src2_reg_h));
+++ 				imm = -imm;
+++ 				src2_reg = dst_reg;
++++				src2_reg_h = dst_reg_h;
+++ 			}
+++ 			if (imm == 1) {
+++ 				EMIT(PPC_RAW_MR(dst_reg, src2_reg));
+++@@ -565,6 +566,8 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 		case BPF_ALU64 | BPF_AND | BPF_K: /* dst = dst & imm */
+++ 			if (imm >= 0)
+++ 				EMIT(PPC_RAW_LI(dst_reg_h, 0));
++++			else if (dst_reg_h != src2_reg_h)
++++				EMIT(PPC_RAW_MR(dst_reg_h, src2_reg_h));
+++ 			fallthrough;
+++ 		case BPF_ALU | BPF_AND | BPF_K: /* (u32) dst = dst & imm */
+++ 			if (!IMM_H(imm)) {
+++@@ -590,6 +593,8 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 			/* Sign-extended */
+++ 			if (imm < 0)
+++ 				EMIT(PPC_RAW_LI(dst_reg_h, -1));
++++			else if (dst_reg_h != src2_reg_h)
++++				EMIT(PPC_RAW_MR(dst_reg_h, src2_reg_h));
+++ 			fallthrough;
+++ 		case BPF_ALU | BPF_OR | BPF_K:/* dst = (u32) dst | (u32) imm */
+++ 			if (IMM_L(imm)) {
+++@@ -598,6 +603,8 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 			}
+++ 			if (IMM_H(imm))
+++ 				EMIT(PPC_RAW_ORIS(dst_reg, src2_reg, IMM_H(imm)));
++++			else if (dst_reg != src2_reg)
++++				EMIT(PPC_RAW_MR(dst_reg, src2_reg));
+++ 			break;
+++ 		case BPF_ALU64 | BPF_XOR | BPF_X: /* dst ^= src */
+++ 			if (dst_reg == src_reg) {
+++@@ -617,6 +624,8 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 		case BPF_ALU64 | BPF_XOR | BPF_K: /* dst ^= imm */
+++ 			if (imm < 0)
+++ 				EMIT(PPC_RAW_NOR(dst_reg_h, src2_reg_h, src2_reg_h));
++++			else if (dst_reg_h != src2_reg_h)
++++				EMIT(PPC_RAW_MR(dst_reg_h, src2_reg_h));
+++ 			fallthrough;
+++ 		case BPF_ALU | BPF_XOR | BPF_K: /* (u32) dst ^= (u32) imm */
+++ 			if (IMM_L(imm)) {
+++@@ -625,6 +634,8 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 			}
+++ 			if (IMM_H(imm))
+++ 				EMIT(PPC_RAW_XORIS(dst_reg, src2_reg, IMM_H(imm)));
++++			else if (dst_reg != src2_reg)
++++				EMIT(PPC_RAW_MR(dst_reg, src2_reg));
+++ 			break;
+++ 		case BPF_ALU | BPF_LSH | BPF_X: /* (u32) dst <<= (u32) src */
+++ 			EMIT(PPC_RAW_SLW(dst_reg, src2_reg, src_reg));
+++@@ -650,7 +661,10 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 			if (imm < 0)
+++ 				return -EINVAL;
+++ 			if (!imm) {
+++-				EMIT(PPC_RAW_MR(dst_reg, src2_reg));
++++				if (dst_reg != src2_reg)
++++					EMIT(PPC_RAW_MR(dst_reg, src2_reg));
++++				if (dst_reg_h != src2_reg_h)
++++					EMIT(PPC_RAW_MR(dst_reg_h, src2_reg_h));
+++ 			} else if (imm < 32) {
+++ 				EMIT(PPC_RAW_RLWINM(dst_reg_h, src2_reg_h, imm, 0, 31 - imm));
+++ 				EMIT(PPC_RAW_RLWIMI(dst_reg_h, src2_reg, imm, 32 - imm, 31));
+++@@ -672,7 +686,7 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 			EMIT(PPC_RAW_SRW(dst_reg, src2_reg, src_reg));
+++ 			EMIT(PPC_RAW_ADDI(tmp_reg, src_reg, 32));
+++ 			EMIT(PPC_RAW_SLW(_R0, src2_reg_h, _R0));
+++-			EMIT(PPC_RAW_SRW(tmp_reg, dst_reg_h, tmp_reg));
++++			EMIT(PPC_RAW_SRW(tmp_reg, src2_reg_h, tmp_reg));
+++ 			EMIT(PPC_RAW_OR(dst_reg, dst_reg, _R0));
+++ 			EMIT(PPC_RAW_SRW(dst_reg_h, src2_reg_h, src_reg));
+++ 			EMIT(PPC_RAW_OR(dst_reg, dst_reg, tmp_reg));
+++@@ -753,9 +767,11 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 			break;
+++ 		case BPF_ALU | BPF_MOV | BPF_X: /* (u32) dst = src */
+++ 			/* special mov32 for zext */
+++-			if (imm == 1)
++++			if (imm == 1) {
++++				if (dst_reg != src2_reg)
++++					EMIT(PPC_RAW_MR(dst_reg, src2_reg));
+++ 				EMIT(PPC_RAW_LI(dst_reg_h, 0));
+++-			else if (dst_reg != src_reg)
++++			} else if (dst_reg != src_reg)
+++ 				EMIT(PPC_RAW_MR(dst_reg, src_reg));
+++ 			break;
+++ 		case BPF_ALU64 | BPF_MOV | BPF_K: /* dst = (s64) imm */
+++@@ -772,6 +788,9 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 		case BPF_ALU | BPF_END | BPF_FROM_LE:
+++ 			switch (imm) {
+++ 			case 16:
++++				/* Copy lower half if needed. */
++++				if (dst_reg != src2_reg)
++++					EMIT(PPC_RAW_MR(dst_reg, src2_reg));
+++ 				/* Copy 16 bits to upper part */
+++ 				EMIT(PPC_RAW_RLWIMI(dst_reg, src2_reg, 16, 0, 15));
+++ 				/* Rotate 8 bits right & mask */
+++@@ -813,7 +832,9 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 				break;
+++ 			case 32:
+++ 			case 64:
+++-				/* nop */
++++				/* nop, just move if needed */
++++				if (dst_reg != src2_reg)
++++					EMIT(PPC_RAW_MR(dst_reg, src2_reg));
+++ 				break;
+++ 			}
+++ 			break;
++diff --git a/target/linux/generic/pending-6.6/349-powerpc32-bpf-don-t-fold-MOV-into-jump-targets.patch b/target/linux/generic/pending-6.6/349-powerpc32-bpf-don-t-fold-MOV-into-jump-targets.patch
++new file mode 100644
++index 0000000..7f71f6c
++--- /dev/null
+++++ b/target/linux/generic/pending-6.6/349-powerpc32-bpf-don-t-fold-MOV-into-jump-targets.patch
++@@ -0,0 +1,89 @@
+++From 8258c3e8eed8a456998d63b57887b9e2e892137b Mon Sep 17 00:00:00 2001
+++From: Lukas Stockner <lukas@lukasstockner.de>
+++Date: Sat, 28 Nov 2026 23:36:30 +0100
+++Subject: [PATCH 7/7] powerpc32/bpf: don't fold MOV into jump targets
+++
+++If a BPF program jumps to an ALU instruction that was combined with
+++a preceding MOV, it will incorrectly execute both the MOV and the
+++ALU operation.
+++
+++Therefore, avoid 3-op folding if the second instruction is a jump
+++target.
+++
+++Fixes: 19daf0aef84f ("powerpc/bpf/32: perform three operands ALU operations")
+++Signed-off-by: Lukas Stockner <lukas@lukasstockner.de>
+++
+++[ Backport to 6.6: bpf_int_jit_compile() has no verifier environment.
+++  Collect branch destinations from the final PPC32 JIT input instead. ]
+++---
+++ arch/powerpc/net/bpf_jit_comp32.c | 41 ++++++++++++++++++++++++++++++++++++---
+++ 1 file changed, 38 insertions(+), 3 deletions(-)
+++
+++--- a/arch/powerpc/net/bpf_jit_comp32.c
++++++ b/arch/powerpc/net/bpf_jit_comp32.c
+++@@ -7,6 +7,7 @@
+++  *
+++  * Based on PPC64 eBPF JIT compiler by Naveen N. Rao
+++  */
++++#include <linux/bitmap.h>
+++ #include <linux/moduleloader.h>
+++ #include <asm/cacheflush.h>
+++ #include <asm/asm-compat.h>
+++@@ -293,8 +294,8 @@ static int bpf_jit_emit_tail_call(u32 *image, struct codegen_context *ctx, u32 o
+++ }
+++ 
+++ /* Assemble the body code between the prologue & epilogue */
+++-int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *ctx,
+++-		       u32 *addrs, int pass, bool extra_pass)
++++static int build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *ctx,
++++		      u32 *addrs, int pass, bool extra_pass, const unsigned long *jump_targets)
+++ {
+++ 	const struct bpf_insn *insn = fp->insnsi;
+++ 	int flen = fp->len;
+++@@ -328,7 +329,7 @@ int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *
+++ 		    (BPF_CLASS(prevcode) == BPF_ALU64 || BPF_CLASS(prevcode) == BPF_ALU) &&
+++ 		    BPF_OP(prevcode) == BPF_MOV && BPF_SRC(prevcode) == BPF_X &&
+++ 		    insn[i - 1].dst_reg == insn[i].dst_reg && insn[i - 1].imm != 1 &&
+++-		    insn[i - 1].off == 0) {
++++		    insn[i - 1].off == 0 && !test_bit(i, jump_targets)) {
+++ 			src2_reg = bpf_to_ppc(insn[i - 1].src_reg);
+++ 			src2_reg_h = src2_reg - 1;
+++ 			if (BPF_SRC(code) == BPF_X && insn[i].src_reg == insn[i - 1].dst_reg) {
+++@@ -1367,3 +1368,37 @@ cond_branch:
+++ 
+++ 	return 0;
+++ }
++++
++++int bpf_jit_build_body(struct bpf_prog *fp, u32 *image, struct codegen_context *ctx,
++++		       u32 *addrs, int pass, bool extra_pass)
++++{
++++	unsigned long *jump_targets;
++++	int ret;
++++
++++	jump_targets = bitmap_zalloc(fp->len, GFP_KERNEL);
++++	if (!jump_targets)
++++		return -ENOMEM;
++++
++++	/* In 6.6 the JIT has no verifier metadata. Scan the final bytecode,
++++	 * including branches rewritten by constant blinding.
++++	 */
++++	for (int i = 0; i < fp->len; i++) {
++++		const struct bpf_insn *insn = &fp->insnsi[i];
++++		u8 cls = BPF_CLASS(insn->code);
++++		u8 op = BPF_OP(insn->code);
++++		u32 target;
++++
++++		if (cls != BPF_JMP && cls != BPF_JMP32)
++++			continue;
++++		if (op == BPF_CALL || op == BPF_EXIT || op == BPF_TAIL_CALL ||
++++		    op == BPF_CALL_ARGS)
++++			continue;
++++		target = i + 1U + (insn->code == (BPF_JMP32 | BPF_JA) ? insn->imm : insn->off);
++++		if (target < fp->len)
++++			__set_bit(target, jump_targets);
++++	}
++++
++++	ret = build_body(fp, image, ctx, addrs, pass, extra_pass, jump_targets);
++++	bitmap_free(jump_targets);
++++	return ret;
++++}
