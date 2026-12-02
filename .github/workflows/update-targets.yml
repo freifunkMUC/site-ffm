@@ -10,8 +10,7 @@ on:
       - 'Makefile'
 
 permissions:
-  contents: write # so it can comment
-  pull-requests: write # so it can create pull requests
+  contents: read  # the app token creates and merges the pull request
 
 jobs:
   update-Modules:

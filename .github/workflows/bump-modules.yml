@@ -4,6 +4,9 @@ name: "Update Modules base"
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read  # app token does the writes
+
 jobs:
   update-Modules:
     runs-on: ubuntu-slim

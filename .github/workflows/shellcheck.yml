@@ -13,6 +13,10 @@ on:  # yamllint disable-line rule:truthy
     paths:
       - '**.sh'
 
+permissions:
+  contents: read
+  checks: write  # reviewdog github-pr-check reporter
+
 jobs:
   shellcheck:
     name: runner / shellcheck
