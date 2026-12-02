@@ -8,6 +8,7 @@
 #		documented below
 GLUON_SITE_FEEDS='community'
 
-PACKAGES_COMMUNITY_REPO=https://github.com/freifunk-gluon/community-packages.git
-PACKAGES_COMMUNITY_COMMIT=91e5fa8a253b1c5cf73fca7f5f519520cf6c90c2
-PACKAGES_COMMUNITY_BRANCH=v2023.2.x
+# ER-X stage 1: freifunkMUC fork with ffmuc-erx-migrate (freifunk-gluon/community-packages#213 on top of v2023.2.x)
+PACKAGES_COMMUNITY_REPO=https://github.com/freifunkMUC/community-packages.git
+PACKAGES_COMMUNITY_COMMIT=88ed06468061d58235ade38fe116ff46764872a9
+PACKAGES_COMMUNITY_BRANCH=erx/migrate-package

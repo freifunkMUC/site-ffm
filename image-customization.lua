@@ -30,6 +30,16 @@ packages{
     'respondd-module-airtime',
 }
 
+-- Stage 1 of the ER-X flash layout migration (only these two devices)
+if device({
+        'ubiquiti-edgerouter-x',
+        'ubiquiti-edgerouter-x-sfp',
+    }) then
+    packages {
+        'ffmuc-erx-migrate',
+    }
+end
+
 if not device_class('tiny') then
     features{
         'wireless-encryption-wpa3',
