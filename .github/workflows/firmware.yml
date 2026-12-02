@@ -3,6 +3,15 @@ name: Build ffmuc firmware
 
 on:
   workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Space-separated targets to build instead of all (default: all)'
+        required: false
+        default: ''
+      devices:
+        description: 'Space-separated Gluon device names (single target only, default: all)'
+        required: false
+        default: ''
   push:
     tags:
       - v*
@@ -29,19 +38,40 @@ jobs:
 
   generate_target_matrix:
     needs: [changed]
-    if: needs.changed.outputs.firmware_changed == 'true' || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    # A dispatch with explicit targets builds even if the paths filter fails or sees no change.
+    if: ${{ !cancelled() && (needs.changed.outputs.firmware_changed == 'true' || github.event_name == 'workflow_dispatch' && inputs.targets != '' || github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-latest
     outputs:
       target_json: ${{ steps.set_target.outputs.target }}
       build_target_json: ${{ steps.set_target.outputs.build_target }}
+      devices: ${{ steps.set_target.outputs.devices }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set target matrix
         id: set_target
         shell: bash
+        env:
+          INPUT_TARGETS: ${{ inputs.targets }}
+          INPUT_DEVICES: ${{ inputs.devices }}
         run: |
-          target_list=$(cat targets | jq -Rsc '.[:-1] | split("\n")')
+          targets_in="$INPUT_TARGETS"
+          devices="$INPUT_DEVICES"
+          # Stage-1 ER-X migration release: only the two ER-X devices of ramips-mt7621
+          if [[ "$GITHUB_REF_TYPE" == tag && "$GITHUB_REF_NAME" == *-erx-migrate* ]]; then
+            targets_in=ramips-mt7621
+            devices='ubiquiti-edgerouter-x ubiquiti-edgerouter-x-sfp'
+          fi
+          [[ "$targets_in" =~ ^[a-z0-9\ -]*$ && "$devices" =~ ^[a-z0-9\ _-]*$ ]] || { echo "::error::invalid targets/devices"; exit 1; }
+          if [ -n "$devices" ] && [ "$(wc -w <<<"$targets_in")" -ne 1 ]; then
+            echo "::error::devices needs exactly one target"; exit 1
+          fi
+          if [ -n "$targets_in" ]; then
+            target_list=$(printf '%s\n' $targets_in | jq -Rsc '.[:-1] | split("\n")')
+          else
+            target_list=$(cat targets | jq -Rsc '.[:-1] | split("\n")')
+          fi
+          echo "devices=$devices" >> $GITHUB_OUTPUT
           echo "target={\"target\": $(echo $target_list)}" >> $GITHUB_OUTPUT
           echo "build_target={\"target\": $(echo $target_list)}" >> $GITHUB_OUTPUT
 
@@ -66,9 +96,13 @@ jobs:
           sudo -E ./scripts/install_build_dependencies.sh
       - name: build target ${{ matrix.target }}
         id: compile
+        env:
+          DEVICES: ${{ needs.generate_target_matrix.outputs.devices }}
         run: |
           git checkout -b patched ${{ github.event.pull_request.head.sha || github.sha }}
-          make BROKEN=1 GLUON_TARGETS=${{ matrix.target }} BUILD_NUMBER=${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.run_id && format('run{0}', github.run_id) }} V=s
+          # GLUON_DEVICES must stay unset for normal builds (the Makefile checks its origin)
+          extra=(); [ -n "$DEVICES" ] && extra=("GLUON_DEVICES=$DEVICES")
+          make BROKEN=1 "${extra[@]}" GLUON_TARGETS=${{ matrix.target }} BUILD_NUMBER=${{ github.event.pull_request.number && format('pr{0}', github.event.pull_request.number) || github.run_id && format('run{0}', github.run_id) }} V=s
           echo "status=success" >> $GITHUB_OUTPUT
       - name: Upload firmware ${{ matrix.target }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -114,7 +148,8 @@ jobs:
           # Note: If there is no release name specified, releases created in
           # the GitHub UI do not trigger a failure and are modified instead.
           draft: false
-          prerelease: false
+          prerelease: ${{ contains(github.ref_name, '-erx-migrate') }}
+          make_latest: ${{ !contains(github.ref_name, '-erx-migrate') }}
           # Note: Release notes are only auto-generated if the release was
           # created by the Github Action and was not created in the Github UI.
           generate_release_notes: true
