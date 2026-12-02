@@ -5,6 +5,9 @@ on:  # yamllint disable-line rule:truthy
   pull_request_target:
     types: [closed, labeled]
 
+permissions:
+  contents: read  # app token does the writes
+
 jobs:
   backport:
     name: Backport pull request
