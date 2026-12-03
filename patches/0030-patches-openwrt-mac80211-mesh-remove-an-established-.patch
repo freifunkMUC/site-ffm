@@ -1,0 +1,219 @@
+From ee8688560f69b67fef35a514ca55f8abeca6c97a Mon Sep 17 00:00:00 2001
+From: Grische <github@grische.xyz>
+Date: Fri, 27 Nov 2026 13:41:44 +0100
+Subject: [PATCH] patches/openwrt: mac80211: mesh: remove an established peer
+ that left the mesh
+
+Backport the mac80211 fix for a mesh peer that restarts with another
+mesh ID without a Mesh Peering Close. Its station stays established
+on this node, because the peer ACKs the unicast ELP probes of batman-adv.
+
+Assisted-by: Claude:claude-sonnet-5-5
+---
+ ...emove-an-established-peer-that-left-.patch | 197 ++++++++++++++++++
+ 1 file changed, 197 insertions(+)
+ create mode 100644 patches/openwrt/0028-mac80211-mesh-remove-an-established-peer-that-left-.patch
+
+diff --git a/patches/openwrt/0028-mac80211-mesh-remove-an-established-peer-that-left-.patch b/patches/openwrt/0028-mac80211-mesh-remove-an-established-peer-that-left-.patch
+new file mode 100644
+index 0000000..0ae6089
+--- /dev/null
++++ b/patches/openwrt/0028-mac80211-mesh-remove-an-established-peer-that-left-.patch
+@@ -0,0 +1,197 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Grische <github@grische.xyz>
++Date: Fri, 27 Nov 2026 13:41:44 +0100
++Subject: [PATCH] mac80211: mesh: remove an established peer that left the mesh
++
++Backport the mac80211 fix for a mesh peer that restarts with another
++mesh ID and keeps its station on this node.
++
++Assisted-by: Claude:claude-sonnet-5-5
++---
++ ...h-remove-an-established-peer-that-le.patch | 177 ++++++++++++++++++
++ 1 file changed, 177 insertions(+)
++ create mode 100644 package/kernel/mac80211/patches/subsys/380-wifi-mac80211-mesh-remove-an-established-peer-that-le.patch
++
++diff --git a/package/kernel/mac80211/patches/subsys/380-wifi-mac80211-mesh-remove-an-established-peer-that-le.patch b/package/kernel/mac80211/patches/subsys/380-wifi-mac80211-mesh-remove-an-established-peer-that-le.patch
++new file mode 100644
++index 0000000..33d41d0
++--- /dev/null
+++++ b/package/kernel/mac80211/patches/subsys/380-wifi-mac80211-mesh-remove-an-established-peer-that-le.patch
++@@ -0,0 +1,177 @@
+++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+++From: Christian Schmidbauer <opensource@grische.xyz>
+++Date: Fri, 27 Nov 2026 13:41:44 +0100
+++Subject: [PATCH] wifi: mac80211: mesh: remove an established peer that left
+++ the mesh
+++
+++A mesh peer can restart with another mesh ID and the same MAC address
+++without sending a Mesh Peering Close, for example after a power cut or
+++a firmware upgrade. ieee80211_mesh_rx_bcn_presp() ignores the beacons
+++of such a peer because mesh_matches_local() fails, so the station on
+++the other node stays established.
+++
+++The station does not expire while the node sends unicast frames to it,
+++because the radio of the peer still acknowledges them and
+++ieee80211_sta_expire() counts an acknowledged frame as activity since
+++commit 0c5b93290b2f ("mac80211: update sta->last_rx on acked tx
+++frames"). batman-adv sends such frames to every neighbour several
+++times a second as ELP probes.
+++
+++ieee80211_rx_mesh_check() accepts group-addressed data frames from
+++every established peer, so the node keeps receiving the broadcast
+++traffic of the other mesh while the peer drops all frames from the
+++node. The station dump of the node shows an established peer that does
+++not list the node in return. On a batman-adv network, the gateways and
+++router advertisements of one mesh domain reached the nodes of another
+++domain over such a link.
+++
+++Remove the station when a beacon or probe response from an established
+++peer carries another mesh profile, as ieee80211_sta_expire() would do
+++for an inactive station. Clause 14.3.3 of IEEE Std 802.11-2024 forbids
+++a mesh STA to change its profile while it stays in the mesh BSS, so
+++another profile shows that the peer has left.
+++
+++Keep the station when only the basic rates or the channel width
+++differ, because these are not part of the profile and the width may
+++differ between peers during a channel switch, which does not end peer
+++links.
+++
+++Only remove stations with an established peer link, so that a blocked
+++station stays blocked.
+++
+++The function still drops beacons without mesh elements and mesh
+++beacons with another security setting before the comparison, so a peer
+++that moved from an open mesh to a secured one keeps its station.
+++
+++Fixes: 0c5b93290b2f ("mac80211: update sta->last_rx on acked tx frames")
+++---
+++ net/mac80211/mesh.c       | 47 ++++++++++++++++++++++++++++++---------
+++ net/mac80211/mesh.h       |  2 ++
+++ net/mac80211/mesh_plink.c | 25 +++++++++++++++++++++
+++ 3 files changed, 63 insertions(+), 11 deletions(-)
+++
+++diff --git a/net/mac80211/mesh.c b/net/mac80211/mesh.c
+++--- a/net/mac80211/mesh.c
++++++ b/net/mac80211/mesh.c
+++@@ -48,6 +48,34 @@ static void ieee80211_mesh_housekeeping_timer(struct timer_list *t)
+++ 	wiphy_work_queue(local->hw.wiphy, &sdata->work);
+++ }
+++ 
++++/**
++++ * mesh_profile_matches - check if the mesh profile of a mesh point matches ours
++++ *
++++ * @sdata: local mesh subif
++++ * @ie: information elements of a management frame from the mesh peer
++++ *
++++ * The mesh profile is the mesh ID and the mesh configuration identifiers.
++++ * A mesh STA does not change its mesh profile while it stays in the MBSS.
++++ *
++++ * Returns: %true if both nodes use the same mesh profile
++++ */
++++static bool mesh_profile_matches(struct ieee80211_sub_if_data *sdata,
++++				 struct ieee802_11_elems *ie)
++++{
++++	struct ieee80211_if_mesh *ifmsh = &sdata->u.mesh;
++++
++++	if (!ie->mesh_config)
++++		return false;
++++
++++	return ifmsh->mesh_id_len == ie->mesh_id_len &&
++++	       memcmp(ifmsh->mesh_id, ie->mesh_id, ie->mesh_id_len) == 0 &&
++++	       ifmsh->mesh_pp_id == ie->mesh_config->meshconf_psel &&
++++	       ifmsh->mesh_pm_id == ie->mesh_config->meshconf_pmetric &&
++++	       ifmsh->mesh_cc_id == ie->mesh_config->meshconf_congest &&
++++	       ifmsh->mesh_sp_id == ie->mesh_config->meshconf_synch &&
++++	       ifmsh->mesh_auth_id == ie->mesh_config->meshconf_auth;
++++}
++++
+++ /**
+++  * mesh_matches_local - check if the config of a mesh point matches ours
+++  *
+++@@ -62,7 +90,6 @@ static void ieee80211_mesh_housekeeping_timer(struct timer_list *t)
+++ bool mesh_matches_local(struct ieee80211_sub_if_data *sdata,
+++ 			struct ieee802_11_elems *ie)
+++ {
+++-	struct ieee80211_if_mesh *ifmsh = &sdata->u.mesh;
+++ 	u32 basic_rates = 0;
+++ 	struct cfg80211_chan_def sta_chan_def;
+++ 	struct ieee80211_supported_band *sband;
+++@@ -78,16 +105,7 @@ bool mesh_matches_local(struct ieee80211_sub_if_data *sdata,
+++ 	 *   - MDA enabled
+++ 	 * - Power management control on fc
+++ 	 */
+++-	if (!ie->mesh_config)
+++-		return false;
+++-
+++-	if (!(ifmsh->mesh_id_len == ie->mesh_id_len &&
+++-	     memcmp(ifmsh->mesh_id, ie->mesh_id, ie->mesh_id_len) == 0 &&
+++-	     (ifmsh->mesh_pp_id == ie->mesh_config->meshconf_psel) &&
+++-	     (ifmsh->mesh_pm_id == ie->mesh_config->meshconf_pmetric) &&
+++-	     (ifmsh->mesh_cc_id == ie->mesh_config->meshconf_congest) &&
+++-	     (ifmsh->mesh_sp_id == ie->mesh_config->meshconf_synch) &&
+++-	     (ifmsh->mesh_auth_id == ie->mesh_config->meshconf_auth)))
++++	if (!mesh_profile_matches(sdata, ie))
+++ 		return false;
+++ 
+++ 	sband = ieee80211_get_sband(sdata);
+++@@ -1517,6 +1535,13 @@ static void ieee80211_mesh_rx_bcn_presp(struct ieee80211_sub_if_data *sdata,
+++ 		if (ifmsh->csa_role != IEEE80211_MESH_CSA_ROLE_INIT &&
+++ 		    !sdata->vif.bss_conf.csa_active)
+++ 			ieee80211_mesh_process_chnswitch(sdata, elems, true);
++++	} else if (channel == sdata->vif.bss_conf.chanreq.oper.chan &&
++++		   !mesh_profile_matches(sdata, elems)) {
++++		/*
++++		 * Only a changed mesh profile shows that the peer left. Other
++++		 * radios of the peer may use its address on other channels.
++++		 */
++++		mesh_neighbour_mismatch(sdata, mgmt->sa);
+++ 	}
+++ 
+++ 	if (ifmsh->sync_ops)
+++diff --git a/net/mac80211/mesh.h b/net/mac80211/mesh.h
+++--- a/net/mac80211/mesh.h
++++++ b/net/mac80211/mesh.h
+++@@ -332,6 +332,8 @@ u32 airtime_link_metric_get(struct ieee80211_local *local,
+++ void mesh_neighbour_update(struct ieee80211_sub_if_data *sdata,
+++ 			   u8 *hw_addr, struct ieee802_11_elems *ie,
+++ 			   struct ieee80211_rx_status *rx_status);
++++void mesh_neighbour_mismatch(struct ieee80211_sub_if_data *sdata,
++++			     const u8 *addr);
+++ bool mesh_peer_accepts_plinks(struct ieee802_11_elems *ie);
+++ u64 mesh_accept_plinks_update(struct ieee80211_sub_if_data *sdata);
+++ void mesh_plink_timer(struct timer_list *t);
+++diff --git a/net/mac80211/mesh_plink.c b/net/mac80211/mesh_plink.c
+++--- a/net/mac80211/mesh_plink.c
++++++ b/net/mac80211/mesh_plink.c
+++@@ -655,6 +655,31 @@ void mesh_neighbour_update(struct ieee80211_sub_if_data *sdata,
+++ 	ieee80211_mbss_info_change_notify(sdata, changed);
+++ }
+++ 
++++/**
++++ * mesh_neighbour_mismatch - remove a peer whose mesh profile differs from ours
++++ *
++++ * @sdata: local meshif
++++ * @addr: peer's address
++++ *
++++ * A peer that changed its mesh profile without sending a Mesh Peering
++++ * Close keeps ACKing our unicast frames, so the peer link would never expire.
++++ */
++++void mesh_neighbour_mismatch(struct ieee80211_sub_if_data *sdata,
++++			     const u8 *addr)
++++{
++++	struct sta_info *sta;
++++
++++	if (sdata->u.mesh.user_mpm)
++++		return;
++++
++++	sta = sta_info_get(sdata, addr);
++++	if (!sta || sta->mesh->plink_state != NL80211_PLINK_ESTAB)
++++		return;
++++
++++	mpl_dbg(sdata, "Mesh plink: %pM left our mesh, removing\n", addr);
++++	WARN_ON(__sta_info_destroy(sta));
++++}
++++
+++ void mesh_plink_timer(struct timer_list *t)
+++ {
+++ 	struct mesh_sta *mesh = timer_container_of(mesh, t, plink_timer);
