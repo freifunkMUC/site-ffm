@@ -7,7 +7,7 @@ Backport the upstream Linux commit 3c6f98b6e64e ("mmc: core: Add
 power-off-delay-us support", in Linux 7.4) to the OpenWrt kernel 6.18.
 The commit makes the delay after an MMC power-off configurable per host
 from the device tree. The default stays at 1 ms. The next patch sets
-it for the NanoPi R2S.
+it for the RK3328 SoC.
 
 Signed-off-by: T0biii <5702338+T0biii@users.noreply.github.com>
 ---
