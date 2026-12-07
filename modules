@@ -9,7 +9,7 @@
 GLUON_SITE_FEEDS='community'
 
 PACKAGES_COMMUNITY_REPO=https://github.com/freifunkMUC/community-packages.git
-PACKAGES_COMMUNITY_COMMIT=16b1a026dc8395db03dd4e2cbf0d56523418af1d
+PACKAGES_COMMUNITY_COMMIT=8a87e288ad806157529ac75f0a41bf07c6a685c5
 PACKAGES_COMMUNITY_BRANCH=parker-release-2026.11
 
 # FFBS rewrote main-ffbs-next on gitli. This keeps the commit that
