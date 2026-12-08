@@ -1,0 +1,40 @@
+From 2d86d2a83b57f85f87828e27e93773c250633489 Mon Sep 17 00:00:00 2001
+From: Grische <github@grische.xyz>
+Date: Tue, 8 Dec 2026 20:11:33 +0100
+Subject: [PATCH] gluon-client-bridge: allow per-node OWE transition overrides
+
+OWE transition mode is controlled by the site configuration, so a
+node operator cannot opt in or disable it for incompatible clients
+without changing the firmware configuration.
+
+Read an optional per-node setting before the site default. An unset
+option retains the existing per-band site behavior, while explicit
+values enable or disable transition mode on both bands.
+
+Backport the override to the site Gluon pin.
+
+Assisted-by: Copilot:gpt-6.1-terra
+---
+ .../lib/gluon/upgrade/320-gluon-client-bridge-wireless | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
+
+diff --git a/package/gluon-client-bridge/luasrc/lib/gluon/upgrade/320-gluon-client-bridge-wireless b/package/gluon-client-bridge/luasrc/lib/gluon/upgrade/320-gluon-client-bridge-wireless
+--- a/package/gluon-client-bridge/luasrc/lib/gluon/upgrade/320-gluon-client-bridge-wireless
++++ b/package/gluon-client-bridge/luasrc/lib/gluon/upgrade/320-gluon-client-bridge-wireless
+@@ -88,7 +88,13 @@ local function configure_owe_transition_mode(config, radio_name)
+ 		return
+ 	end
+ 
+-	if not ap.owe_transition_mode(false) then
++	local transition_mode = uci:get('gluon', 'wireless', 'owe_transition_mode')
++	if transition_mode == nil then
++		transition_mode = ap.owe_transition_mode(false)
++	else
++		transition_mode = transition_mode == '1'
++	end
++	if not transition_mode then
+ 		return
+ 	end
+ 
+-- 
+2.56.1
