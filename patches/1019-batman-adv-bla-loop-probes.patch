@@ -1,0 +1,73 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Annika Wickert <6527744+awlx@users.noreply.github.com>
+Date: Fri, 18 Dec 2026 09:11:00 +0100
+Subject: [PATCH] batman-adv: skip BLA loop probes without mesh neighbors
+
+Only a probe that returns through the mesh can trigger a loop report.
+Without a known neighbor, avoid teaching LAN switches a new ba:be
+source address each minute. Keep the timer and announcements running.
+
+---
+diff --git a/patches/packages/routing/0005-batman-adv-bla-loop-probes.patch b/patches/packages/routing/0005-batman-adv-bla-loop-probes.patch
+new file mode 100644
+index 0000000..e0bfd6d
+--- /dev/null
++++ b/patches/packages/routing/0005-batman-adv-bla-loop-probes.patch
+@@ -0,0 +1,57 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Annika Wickert <6527744+awlx@users.noreply.github.com>
++Date: Fri, 18 Dec 2026 09:11:00 +0100
++Subject: [PATCH] batman-adv: skip BLA loop probes without mesh neighbors
++
++Only a probe that returns through the mesh can trigger a loop report.
++Without a known neighbor, avoid teaching LAN switches a new ba:be
++source address each minute. Keep the timer and announcements running.
++
++---
++diff --git a/batman-adv/patches/2004-batman-adv-bla-loop-probes.patch b/batman-adv/patches/2004-batman-adv-bla-loop-probes.patch
++new file mode 100644
++index 0000000..9ce3818
++--- /dev/null
+++++ b/batman-adv/patches/2004-batman-adv-bla-loop-probes.patch
++@@ -0,0 +1,41 @@
+++From: Annika Wickert <6527744+awlx@users.noreply.github.com>
+++Date: Fri, 18 Dec 2026 09:11:00 +0100
+++Subject: batman-adv: skip BLA loop probes without mesh neighbors
+++
+++Only a probe that returns through the mesh can trigger a loop report.
+++Without a known neighbor, avoid teaching LAN switches a new ba:be
+++source address each minute. Keep the timer and announcements running.
+++
+++diff --git a/net/batman-adv/bridge_loop_avoidance.c b/net/batman-adv/bridge_loop_avoidance.c
+++index 040c653..429133b 100644
+++--- a/net/batman-adv/bridge_loop_avoidance.c
++++++ b/net/batman-adv/bridge_loop_avoidance.c
+++@@ -1471,6 +1471,7 @@ static void batadv_bla_periodic_work(struct work_struct *work)
+++ 	struct batadv_bla_backbone_gw *backbone_gw;
+++ 	struct batadv_hashtable *hash;
+++ 	struct batadv_hard_iface *primary_if;
++++	struct batadv_hard_iface *hard_iface;
+++ 	bool send_loopdetect = false;
+++ 	int i;
+++ 
+++@@ -1499,8 +1500,18 @@ static void batadv_bla_periodic_work(struct work_struct *work)
+++ 		atomic_set(&bat_priv->bla.loopdetect_next,
+++ 			   BATADV_BLA_LOOPDETECT_PERIODS);
+++ 
+++-		/* mark for sending loop detect on all VLANs */
+++-		send_loopdetect = true;
++++		/* Only probes that return through the mesh can report a loop. */
++++		rcu_read_lock();
++++		list_for_each_entry_rcu(hard_iface, &batadv_hardif_list, list) {
++++			if (READ_ONCE(hard_iface->soft_iface) != bat_priv->soft_iface)
++++				continue;
++++			if (hlist_empty(&hard_iface->neigh_list))
++++				continue;
++++
++++			send_loopdetect = true;
++++			break;
++++		}
++++		rcu_read_unlock();
+++ 	}
+++ 
+++ 	hash = bat_priv->bla.backbone_hash;
