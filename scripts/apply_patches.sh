@@ -4,6 +4,8 @@ set -eEu
 set -o pipefail
 shopt -s nullglob
 
+export LC_ALL=C
+
 gluon_build_dir=${1:-gluon-build}
 gluon_patch_dir="${2:-patches}"
 
@@ -33,15 +35,6 @@ pushd "${gluon_build_dir}"
 # Check if there are any patches at all
 if ! compgen -G "${gluon_patch_dir}/*.patch" >/dev/null; then
     echo "No patches found in ${gluon_patch_dir}/*.patch"
-    exit 1
-fi
-
-# Patches apply in name order. Patches below 1000 keep their names from
-# gluon-v2025.1.x, so they cherry-pick between both branches without a
-# rename. Parker-only patches use 1000 and up. Each patch number must be
-# unique.
-if (cd "${gluon_patch_dir}" && printf '%s\n' *.patch | cut -d- -f1 | uniq -d | grep .); then
-    echo "Patch numbers are not unique."
     exit 1
 fi
 
