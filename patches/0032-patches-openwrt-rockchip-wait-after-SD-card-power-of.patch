@@ -1,0 +1,80 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: T0biii <5702338+T0biii@users.noreply.github.com>
+Date: Sun, 6 Dec 2026 12:01:01 +0100
+Subject: [PATCH 2/2] patches: openwrt: rockchip: wait after SD card power-off
+ on RK3328
+
+Set power-off-delay-us to 10 ms in the sdmmc node of rk3328.dtsi, so
+that every RK3328 board gets it. A UHS SD card is otherwise probably
+still in 1.8V signalling when the SoC is reset, so that the boot ROM and
+U-Boot cannot read it and the board hangs after a reboot or sysupgrade
+until the power is cycled. The cause is not confirmed. This keeps the
+UHS modes of the card enabled.
+
+Signed-off-by: T0biii <5702338+T0biii@users.noreply.github.com>
+---
+ ...-rk3328-wait-after-SD-card-power-off.patch | 52 +++++++++++++++++++
+ 1 file changed, 52 insertions(+)
+ create mode 100644 patches/openwrt/0029-rockchip-rk3328-wait-after-SD-card-power-off.patch
+
+diff --git a/patches/openwrt/0029-rockchip-rk3328-wait-after-SD-card-power-off.patch b/patches/openwrt/0029-rockchip-rk3328-wait-after-SD-card-power-off.patch
+new file mode 100644
+index 0000000..e99af45
+--- /dev/null
++++ b/patches/openwrt/0029-rockchip-rk3328-wait-after-SD-card-power-off.patch
+@@ -0,0 +1,52 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: T0biii <5702338+T0biii@users.noreply.github.com>
++Date: Sun, 6 Dec 2026 12:00:01 +0100
++Subject: [PATCH 2/2] rockchip: rk3328: wait after SD card power-off
++
++Set power-off-delay-us to 10 ms in the sdmmc node of rk3328.dtsi, so
++that every RK3328 board gets it. This is meant to fix the hang after a
++reboot or sysupgrade on the NanoPi R2S without disabling UHS.
++
++Signed-off-by: T0biii <5702338+T0biii@users.noreply.github.com>
++---
++ ...-rk3328-wait-after-SD-card-power-off.patch | 28 +++++++++++++++++++
++ 1 file changed, 28 insertions(+)
++ create mode 100644 target/linux/rockchip/patches-6.6/140-arm64-dts-rockchip-rk3328-wait-after-SD-card-power-off.patch
++
++diff --git a/target/linux/rockchip/patches-6.6/140-arm64-dts-rockchip-rk3328-wait-after-SD-card-power-off.patch b/target/linux/rockchip/patches-6.6/140-arm64-dts-rockchip-rk3328-wait-after-SD-card-power-off.patch
++new file mode 100644
++index 0000000..5f818a0
++--- /dev/null
+++++ b/target/linux/rockchip/patches-6.6/140-arm64-dts-rockchip-rk3328-wait-after-SD-card-power-off.patch
++@@ -0,0 +1,28 @@
+++From: T0biii <5702338+T0biii@users.noreply.github.com>
+++Date: Sun, 6 Dec 2026 12:00:00 +0100
+++Subject: arm64: dts: rockchip: Add SD card power-off delay to RK3328
+++
+++On a NanoPi R2S with a UHS SD card, every reboot hangs until the
+++power is cycled. The board boots fine when the MMC core waits 1.5 ms
+++or longer after it switched off the card supply.
+++
+++Set power-off-delay-us to 10 ms in the sdmmc node, so every RK3328
+++board gets it.
+++
+++Signed-off-by: T0biii <5702338+T0biii@users.noreply.github.com>
+++---
+++ arch/arm64/boot/dts/rockchip/rk3328.dtsi | 1 +
+++ 1 file changed, 1 insertion(+)
+++
+++diff --git a/arch/arm64/boot/dts/rockchip/rk3328.dtsi b/arch/arm64/boot/dts/rockchip/rk3328.dtsi
+++index 82eb7c4..8c5cc73 100644
+++--- a/arch/arm64/boot/dts/rockchip/rk3328.dtsi
++++++ b/arch/arm64/boot/dts/rockchip/rk3328.dtsi
+++@@ -882,6 +882,7 @@
+++ 		clock-names = "biu", "ciu", "ciu-drive", "ciu-sample";
+++ 		fifo-depth = <0x100>;
+++ 		max-frequency = <150000000>;
++++		power-off-delay-us = <10000>;
+++ 		status = "disabled";
+++ 	};
+++ 
++-- 
++2.50.1.windows.1
++
+-- 
+2.50.1.windows.1
+
