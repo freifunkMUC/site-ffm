@@ -1,0 +1,189 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Grische <github@grische.xyz>
+Date: Tue, 29 Dec 2026 00:51:53 +0100
+Subject: [PATCH] patches/openwrt: ath10k: add channel 96
+
+Add channel 96 (5480 MHz) to ath10k and ath10k-ct, so that nodes can
+use it at 20 MHz in regulatory domains that permit it.
+
+Assisted-by: Claude:claude-opus-5-6
+---
+ .../0029-ath10k-ct-add-channel-96.patch       | 79 +++++++++++++++++++
+ .../0030-mac80211-ath10k-add-channel-96.patch | 79 +++++++++++++++++++
+ 2 files changed, 158 insertions(+)
+ create mode 100644 patches/openwrt/0029-ath10k-ct-add-channel-96.patch
+ create mode 100644 patches/openwrt/0030-mac80211-ath10k-add-channel-96.patch
+
+diff --git a/patches/openwrt/0029-ath10k-ct-add-channel-96.patch b/patches/openwrt/0029-ath10k-ct-add-channel-96.patch
+new file mode 100644
+index 00000000..c90763e3
+--- /dev/null
++++ b/patches/openwrt/0029-ath10k-ct-add-channel-96.patch
+@@ -0,0 +1,79 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Grische <github@grische.xyz>
++Date: Tue, 29 Dec 2026 00:51:53 +0100
++Subject: [PATCH 29/30] ath10k-ct: add channel 96
++
++Allow 20 MHz operation on channel 96 (5480 MHz) in regulatory domains
++that permit it.
++
++Assisted-by: Claude:claude-opus-5-6
++---
++ .../970-ath10k-ct-add-channel-96.patch        | 56 +++++++++++++++++++
++ 1 file changed, 56 insertions(+)
++ create mode 100644 package/kernel/ath10k-ct/patches/970-ath10k-ct-add-channel-96.patch
++
++diff --git a/package/kernel/ath10k-ct/patches/970-ath10k-ct-add-channel-96.patch b/package/kernel/ath10k-ct/patches/970-ath10k-ct-add-channel-96.patch
++new file mode 100644
++index 0000000000..9bfaf019d3
++--- /dev/null
+++++ b/package/kernel/ath10k-ct/patches/970-ath10k-ct-add-channel-96.patch
++@@ -0,0 +1,56 @@
+++From: Christian Schmidbauer <opensource@grische.xyz>
+++Subject: [PATCH] ath10k-ct: add channel 96
+++
+++The 5 GHz channel table goes from channel 64 directly to channel 100.
+++Selecting channel 96 (5480 MHz) fails with "Unknown channel" even in
+++regulatory domains that permit it, for example DE.
+++
+++Add the channel. Limit it to 20 MHz in the regulatory notifier, because
+++cfg80211 would otherwise pair it with channel 100. Flags in the channel
+++table do not work for this, as cfg80211 overwrites them on devices with a
+++country code in the EEPROM.
+++
+++Assisted-by: Claude:claude-opus-5-6
+++---
+++diff --git a/ath10k-6.18/core.h b/ath10k-6.18/core.h
+++index 52b95b0..e939648 100644
+++--- a/ath10k-6.18/core.h
++++++ b/ath10k-6.18/core.h
+++@@ -40,7 +40,7 @@
+++ #define WMI_READY_TIMEOUT (5 * HZ)
+++ #define ATH10K_FLUSH_TIMEOUT_HZ (5 * HZ)
+++ #define ATH10K_CONNECTION_LOSS_HZ (3 * HZ)
+++-#define ATH10K_NUM_CHANS 42
++++#define ATH10K_NUM_CHANS 43
+++ #define ATH10K_MAX_5G_CHAN 177
+++ 
+++ /* Antenna noise floor */
+++diff --git a/ath10k-6.18/mac.c b/ath10k-6.18/mac.c
+++index 6aed0a4..830f94f 100644
+++--- a/ath10k-6.18/mac.c
++++++ b/ath10k-6.18/mac.c
+++@@ -4315,6 +4315,16 @@ static void ath10k_mac_update_channel_list(struct ath10k *ar,
+++ 					IEEE80211_CHAN_DISABLED;
+++ 		}
+++ 	}
++++
++++	/* cfg80211 would pair channel 96 with 100, but it is 20 MHz only */
++++	for (i = 0; i < band->n_channels; i++) {
++++		if (band->channels[i].center_freq == 5480)
++++			band->channels[i].flags |= IEEE80211_CHAN_NO_HT40 |
++++						   IEEE80211_CHAN_NO_80MHZ |
++++						   IEEE80211_CHAN_NO_160MHZ;
++++		else if (band->channels[i].center_freq == 5500)
++++			band->channels[i].flags |= IEEE80211_CHAN_NO_HT40MINUS;
++++	}
+++ }
+++ 
+++ static void ath10k_reg_notifier(struct wiphy *wiphy,
+++@@ -10721,6 +10731,7 @@ static const struct ieee80211_channel ath10k_5ghz_channels[] = {
+++ 	CHAN5G(56, 5280, 0),
+++ 	CHAN5G(60, 5300, 0),
+++ 	CHAN5G(64, 5320, 0),
++++	CHAN5G(96, 5480, 0),
+++ 	CHAN5G(100, 5500, 0),
+++ 	CHAN5G(104, 5520, 0),
+++ 	CHAN5G(108, 5540, 0),
++-- 
++2.56.1
++
+diff --git a/patches/openwrt/0030-mac80211-ath10k-add-channel-96.patch b/patches/openwrt/0030-mac80211-ath10k-add-channel-96.patch
+new file mode 100644
+index 00000000..b205d7d2
+--- /dev/null
++++ b/patches/openwrt/0030-mac80211-ath10k-add-channel-96.patch
+@@ -0,0 +1,79 @@
++From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
++From: Grische <github@grische.xyz>
++Date: Tue, 29 Dec 2026 00:51:53 +0100
++Subject: [PATCH 30/30] mac80211: ath10k: add channel 96
++
++Allow 20 MHz operation on channel 96 (5480 MHz) in regulatory domains
++that permit it.
++
++Assisted-by: Claude:claude-opus-5-6
++---
++ .../992-wifi-ath10k-add-channel-96.patch      | 56 +++++++++++++++++++
++ 1 file changed, 56 insertions(+)
++ create mode 100644 package/kernel/mac80211/patches/ath10k/992-wifi-ath10k-add-channel-96.patch
++
++diff --git a/package/kernel/mac80211/patches/ath10k/992-wifi-ath10k-add-channel-96.patch b/package/kernel/mac80211/patches/ath10k/992-wifi-ath10k-add-channel-96.patch
++new file mode 100644
++index 0000000000..719e8cf00a
++--- /dev/null
+++++ b/package/kernel/mac80211/patches/ath10k/992-wifi-ath10k-add-channel-96.patch
++@@ -0,0 +1,56 @@
+++From: Christian Schmidbauer <opensource@grische.xyz>
+++Subject: [PATCH] wifi: ath10k: add channel 96
+++
+++The 5 GHz channel table goes from channel 64 directly to channel 100.
+++Selecting channel 96 (5480 MHz) fails with "Unknown channel" even in
+++regulatory domains that permit it, for example DE.
+++
+++Add the channel. Limit it to 20 MHz in the regulatory notifier, because
+++cfg80211 would otherwise pair it with channel 100. Flags in the channel
+++table do not work for this, as cfg80211 overwrites them on devices with a
+++country code in the EEPROM.
+++
+++Assisted-by: Claude:claude-opus-5-6
+++---
+++diff --git a/drivers/net/wireless/ath/ath10k/core.h b/drivers/net/wireless/ath/ath10k/core.h
+++index 45daee3..52119e1 100644
+++--- a/drivers/net/wireless/ath/ath10k/core.h
++++++ b/drivers/net/wireless/ath/ath10k/core.h
+++@@ -39,7 +39,7 @@
+++ #define WMI_READY_TIMEOUT (5 * HZ)
+++ #define ATH10K_FLUSH_TIMEOUT_HZ (5 * HZ)
+++ #define ATH10K_CONNECTION_LOSS_HZ (3 * HZ)
+++-#define ATH10K_NUM_CHANS 41
++++#define ATH10K_NUM_CHANS 42
+++ #define ATH10K_MAX_5G_CHAN 173
+++ 
+++ /* Antenna noise floor */
+++diff --git a/drivers/net/wireless/ath/ath10k/mac.c b/drivers/net/wireless/ath/ath10k/mac.c
+++index fdeadec..ea7679c 100644
+++--- a/drivers/net/wireless/ath/ath10k/mac.c
++++++ b/drivers/net/wireless/ath/ath10k/mac.c
+++@@ -3593,6 +3593,16 @@ static void ath10k_mac_update_channel_list(struct ath10k *ar,
+++ 					IEEE80211_CHAN_DISABLED;
+++ 		}
+++ 	}
++++
++++	/* cfg80211 would pair channel 96 with 100, but it is 20 MHz only */
++++	for (i = 0; i < band->n_channels; i++) {
++++		if (band->channels[i].center_freq == 5480)
++++			band->channels[i].flags |= IEEE80211_CHAN_NO_HT40 |
++++						   IEEE80211_CHAN_NO_80MHZ |
++++						   IEEE80211_CHAN_NO_160MHZ;
++++		else if (band->channels[i].center_freq == 5500)
++++			band->channels[i].flags |= IEEE80211_CHAN_NO_HT40MINUS;
++++	}
+++ }
+++ 
+++ static void ath10k_reg_notifier(struct wiphy *wiphy,
+++@@ -9627,6 +9637,7 @@ static const struct ieee80211_channel ath10k_5ghz_channels[] = {
+++ 	CHAN5G(56, 5280, 0),
+++ 	CHAN5G(60, 5300, 0),
+++ 	CHAN5G(64, 5320, 0),
++++	CHAN5G(96, 5480, 0),
+++ 	CHAN5G(100, 5500, 0),
+++ 	CHAN5G(104, 5520, 0),
+++ 	CHAN5G(108, 5540, 0),
++-- 
++2.56.1
++
+-- 
+2.56.1
+
